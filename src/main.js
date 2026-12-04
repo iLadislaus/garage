@@ -88,9 +88,30 @@ function mount(s) {
   });
 }
 
+/**
+ * Линза едет к вкладке с лёгким пружинным перелётом. Перелёт небольшой и не выходит за края дока
+ * Сдвиг задаём свойством translate, а не transform: «scale» (прыжок, увеличение при перетаскивании)
+ * умножал сдвиг из transform, и у крайней вкладки «Я» линза улетала вправо под кнопку «+».
+ */
 function lensTo(i, hop) {
-  const b = $$('.tabbar button')[i];
-  lens.style.transform = `translateX(${b.offsetLeft - 4}px)`;
+  const btns = $$('.tabbar button');
+  const b = btns[i];
+  const to = b.offsetLeft - 4;
+  const max = btns[btns.length - 1].offsetLeft - 4;
+  const from = parseFloat(getComputedStyle(lens).translate) || 0;
+  lens.getAnimations().filter((a) => a.id === 'lens').forEach((a) => a.cancel());
+  lens.style.translate = `${to}px 0`;
+  const d = to - from;
+  if (Math.abs(d) > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // Перелёт: до 8% пути, не больше 8px и не дальше 3px за крайней вкладкой.
+    const over = Math.max(-3, Math.min(max + 3, to + Math.sign(d) * Math.min(8, Math.abs(d) * 0.08)));
+    const anim = lens.animate([
+      { translate: `${from}px 0` },
+      { translate: `${over}px 0`, offset: 0.62, easing: 'cubic-bezier(.3,0,.4,1)' },
+      { translate: `${to}px 0` },
+    ], { duration: 520, easing: 'cubic-bezier(.25,.8,.3,1)' });
+    anim.id = 'lens';
+  }
   if (hop) {
     lens.classList.remove('hop');
     void lens.offsetWidth;
@@ -138,7 +159,7 @@ function show(i, { hop = true } = {}) {
   bar.addEventListener('pointermove', (e) => {
     if (!drag) return;
     const x = Math.max(0, Math.min(drag.r.width - 8 - drag.w, e.clientX - drag.r.left - 4 - drag.w / 2));
-    lens.style.transform = `translateX(${x}px)`;
+    lens.style.translate = `${x}px 0`;
     const idx = Math.round(x / drag.w);
     $$('.tabbar button').forEach((b, j) => b.classList.toggle('on', j === idx));
   });

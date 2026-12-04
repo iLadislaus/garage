@@ -24,6 +24,13 @@ npm run pages:dev    # сборка + локальный Cloudflare Pages с API
 Локально с базой: `npx wrangler d1 migrations apply garage --local`, затем `.dev.vars` с `DEV_LOGIN=1`
 (вход без Google через `POST /api/auth/dev`, работает только на localhost).
 
+## Где живёт
+
+- Сайт: **https://iladislaus.github.io/garage/** (GitHub Pages, `.github/workflows/pages.yml`, собирается при каждом слиянии в main).
+- API, вход через Google и база: **https://garage-3km.pages.dev** (Cloudflare Pages + D1). Там же работает и копия сайта.
+- Сайт на GitHub ходит в API по `VITE_API_BASE`; разрешённые домены в `ALLOWED_ORIGINS` (`wrangler.toml`).
+  Сессия передаётся токеном в заголовке `Authorization`, потому что cookie чужого домена Safari не отправляет.
+
 ## Публикация (Cloudflare Pages)
 
 1. Google Cloud → APIs & Services → Credentials → Create OAuth client ID, тип «Web application».

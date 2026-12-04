@@ -1,10 +1,29 @@
 // Доступ к API по cookie сессии (вход через Google).
 // Без входа открыты только /api/health, /api/vin/* и /api/auth/*.
-import { sessionUser } from '../../server/auth.js';
+import { sessionUser, allowedOrigin } from '../../server/auth.js';
 
 const OPEN = [/^\/api\/health$/, /^\/api\/vin\//, /^\/api\/auth\//];
 
-export async function onRequest({ request, env, next, data }) {
+// Приложение может открываться с другого домена (GitHub Pages): разрешаем ему запросы к API.
+function cors(env, request, res) {
+  const origin = allowedOrigin(env, request, request.headers.get('origin'));
+  if (!origin) return res;
+  const r = new Response(res.body, res);
+  r.headers.set('access-control-allow-origin', origin);
+  r.headers.set('access-control-allow-headers', 'authorization, content-type, x-garage');
+  r.headers.set('access-control-allow-methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  r.headers.set('access-control-max-age', '86400');
+  r.headers.append('vary', 'Origin');
+  return r;
+}
+
+export async function onRequest(ctx) {
+  const { request, env } = ctx;
+  if (request.method === 'OPTIONS') return cors(env, request, new Response(null, { status: 204 }));
+  return cors(env, request, await handle(ctx));
+}
+
+async function handle({ request, env, next, data }) {
   const { pathname } = new URL(request.url);
   try {
     if (OPEN.some((re) => re.test(pathname))) return await next();

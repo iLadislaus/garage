@@ -24,6 +24,8 @@ export function imaginUrl(car, { angle = 21, width = 800 } = {}) {
 
 export function carImage(car, cls = '') {
   const alt = esc(`${car.make} ${car.model}`);
+  // Свои картинки лежат в public/cars; путь считаем от адреса сайта (на GitHub Pages это /garage/).
+  if (car.image && !/^(https?:|data:)/.test(car.image)) car = { ...car, image: import.meta.env.BASE_URL + car.image.replace(/^\//, '') };
   const src = imaginUrl(car) || car.image;
   if (src) {
     // Если IMAGIN не ответил, показываем свою картинку, а без неё прячем.

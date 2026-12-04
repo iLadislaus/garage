@@ -247,7 +247,11 @@ const params = new URLSearchParams(location.search);
 if (/^[0-9a-f]{24}$/.test(params.get('invite') || '')) setInvite(params.get('invite'));
 if (params.has('invite')) history.replaceState(null, '', location.pathname + location.hash);
 const [hashTab, hashQuery] = location.hash.slice(1).split('?');
-const login = new URLSearchParams(hashQuery || '').get('login');
+const hashParams = new URLSearchParams(hashQuery || '');
+const login = hashParams.get('login');
+// Токен сессии приходит во фрагменте после входа: сохраняем и сразу убираем из адреса.
+if (/^[0-9a-f]{64}$/.test(hashParams.get('s') || '')) sync.session = hashParams.get('s');
+if (hashQuery) history.replaceState(null, '', location.pathname + location.search + '#' + hashTab);
 if (login === 'ok') setInvite(''); // приглашение принято на сервере при входе
 const LOGIN_ERR = { not_configured: 'Вход через Google ещё не настроен', state: 'Вход прервался, попробуйте ещё раз' };
 sync.onChange(() => {
@@ -277,5 +281,5 @@ runSync(false).then(() => {
 });
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  navigator.serviceWorker.register('/sw.js').catch(() => {});
+  navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});
 }

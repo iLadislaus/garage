@@ -7,5 +7,5 @@ export async function onRequestPost({ request, env }) {
   const { email = 'dev@example.com', name = 'Dev' } = await request.json().catch(() => ({}));
   const userId = await upsertUser(env.DB, { sub: `dev-${email}`, email, name }, readCookie(request, 'garage_inv'));
   const token = await createSession(env.DB, userId);
-  return Response.json({ ok: true }, { headers: { 'set-cookie': sessionCookie(token).replace('; Secure', '') } });
+  return Response.json({ ok: true, token }, { headers: { 'set-cookie': sessionCookie(token).replace('; Secure', '') } });
 }

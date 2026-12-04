@@ -106,9 +106,37 @@ export async function createSession(db, userId) {
   return token;
 }
 
-/** Пользователь по cookie сессии или null. */
+/** Токен сессии: заголовок Authorization: Bearer (сайт на другом домене) или cookie. */
+export function sessionToken(request) {
+  const m = (request.headers.get('authorization') || '').match(/^Bearer ([0-9a-f]{64})$/);
+  return m ? m[1] : readCookie(request, COOKIE);
+}
+
+/**
+ * Разрешённые адреса приложения: свой домен и домены из ALLOWED_ORIGINS (через запятую).
+ * Возвращает origin, если он разрешён, иначе ''.
+ */
+export function allowedOrigin(env, request, origin) {
+  if (!origin) return '';
+  const own = new URL(request.url).origin;
+  const list = [own, ...String(env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean)];
+  return list.includes(origin) ? origin : '';
+}
+
+/** Адрес приложения для возврата после входа: только с разрешённого домена. */
+export function safeReturn(env, request, ret) {
+  try {
+    const u = new URL(ret);
+    if (!allowedOrigin(env, request, u.origin)) return '';
+    return u.origin + u.pathname;
+  } catch {
+    return '';
+  }
+}
+
+/** Пользователь по токену сессии или null. */
 export async function sessionUser(db, request) {
-  const token = readCookie(request, COOKIE);
+  const token = sessionToken(request);
   if (!token) return null;
   return db
     .prepare(

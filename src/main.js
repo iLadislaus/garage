@@ -4,11 +4,15 @@ import { I, TABS } from './ui/icons.js';
 import { roll } from './ui/roll.js';
 import { home, recentHTML } from './screens/home.js';
 import { initAddSheet } from './sheets/addExpense.js';
+import { initAddCar, initMileage } from './sheets/addCar.js';
+import { garage, mountGarage } from './screens/garage.js';
+import { initSheets } from './ui/sheet.js';
+import { fmt } from './ui/format.js';
 import { CATEGORIES } from './data/categories.js';
 import { uah, esc } from './ui/format.js';
 import { placeholder } from './screens/placeholder.js';
 
-const SCREENS = [home, placeholder('Гараж'), placeholder('Аналитика'), placeholder('Я')];
+const SCREENS = [home, garage, placeholder('Аналитика'), placeholder('Я')];
 const app = document.getElementById('app');
 const $ = (s) => app.querySelector(s);
 const $$ = (s) => [...app.querySelectorAll(s)];
@@ -23,7 +27,9 @@ app.innerHTML = `<div class="wall" aria-hidden="true"><i class="o1"></i><i class
     <button type="button" class="fab glass" aria-label="Добавить трату"><svg viewBox="0 0 24 24" aria-hidden="true">${I.plus}</svg></button>
   </div>
   <div class="scrim"></div>
-  <form class="sheet glass strong" aria-labelledby="addttl" novalidate></form>`;
+  <form class="sheet xsheet glass strong" aria-labelledby="addttl" novalidate></form>
+  <form class="sheet vsheet glass strong" aria-labelledby="vinttl" novalidate></form>
+  <form class="sheet ksheet glass strong" aria-label="Пробег" novalidate></form>`;
 
 // Преломление стекла через SVG-фильтр работает только в Chrome; в Safari остаётся обычное размытие.
 if (/Chrome\//.test(navigator.userAgent)) app.classList.add('refract');
@@ -95,6 +101,7 @@ function show(i, { hop = true } = {}) {
   view.appendChild(s);
   tab = i;
   mount(s);
+  if (i === 1) mountGarage(s, { onCarChange: applyCar, onKm: (id) => mileage.open(id) });
   $$('.tabbar button').forEach((b, j) => {
     b.classList.toggle('on', j === i);
     if (j === i) b.setAttribute('aria-current', 'page');
@@ -158,6 +165,21 @@ function island(title, text, ok = false) {
   islT = setTimeout(() => isl.classList.remove('big'), 3600);
 }
 isl.addEventListener('click', () => isl.classList.remove('big'));
+
+/* машины: добавление по VIN и пробег */
+initSheets(app);
+const addCar = initAddCar(app, (c) => {
+  applyCar();
+  show(1);
+  island(esc(`${c.make} ${c.model}`), 'Добавлена в гараж', true);
+});
+const mileage = initMileage(app, (c) => {
+  show(tab, { hop: false });
+  island(esc(`${c.make} ${c.model}`), `Пробег ${fmt(c.km)} км`, true);
+});
+view.addEventListener('click', (e) => {
+  if (e.target.closest('[data-act="vin"]')) addCar.open();
+});
 
 /* после сохранения траты: «остров» и обновление «Общего» на месте */
 initAddSheet(app, (item) => {

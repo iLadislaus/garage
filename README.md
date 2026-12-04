@@ -36,13 +36,18 @@ src/
   styles/app.css     материал стекла, анимации
   screens/home.js    экран «Общее»
   screens/placeholder.js  заглушки «Гараж», «Аналитика», «Я»
+  screens/garage.js  экран «Гараж»
   sheets/addExpense.js лист «Новая трата»
+  sheets/addCar.js   добавление машины по VIN и пробег
+  data/plan.js       шаблоны регламента ТО и расчёт остатка
+  data/vin.js        проверка и расшифровка VIN (локально + NHTSA)
   data/stations.js   мои АЗС, топливо, услуги мойки
   data/demo.js       демо-данные (заменим на D1)
   data/store.js      выбранная машина и тема (localStorage)
   data/categories.js категории трат
   cars/carImage.js   картинки машин
-functions/api/health.js  GET /api/health
+functions/api/health.js     GET /api/health
+functions/api/vin/[vin].js  GET /api/vin/:vin (NHTSA vPIC)
 public/              иконки, manifest, service worker
 ```
 
@@ -51,7 +56,7 @@ public/              иконки, manifest, service worker
 - [x] 1. Каркас PWA и экран «Общее»
 - [x] 2. Добавление трат (лист с категориями, АЗС, мойка, шиномонтаж), пока в памяти телефона
 - [ ] 3. База D1 и API
-- [ ] 4. Гараж: машины, VIN вручную и сканер, регламент
+- [x] 4. Гараж: машины, VIN вручную, пробег, регламент (сканер VIN позже)
 - [ ] 5. Аналитика
 - [ ] 6. Я: настройки, мои АЗС, экспорт
 - [ ] 7. Push-уведомления на iPhone

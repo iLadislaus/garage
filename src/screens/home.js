@@ -1,18 +1,18 @@
 import { store } from '../data/store.js';
 import { CATEGORIES } from '../data/categories.js';
 import { carImage } from '../cars/carImage.js';
+import { nextService, progress, tone } from '../data/plan.js';
 import { ic } from '../ui/icons.js';
 import { fmt, uah, relDay, esc } from '../ui/format.js';
 import { spark } from '../ui/roll.js';
 
 const st = (i) => `style="--i:${i}"`;
-const tone = (q) => (q >= 1 ? 'var(--bad)' : q > 0.85 ? 'var(--warn)' : 'var(--ok)');
 const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
 
 export function home() {
   const c = store.car();
   const monthly = store.monthly();
-  const ns = c.nextService;
+  const ns = nextService(c);
   const left = ns.atKm - c.km;
   const late = left < 0;
   const q = Math.min(1, Math.max(0, 1 - left / ns.intervalKm));
@@ -21,8 +21,7 @@ export function home() {
   const thisMonth = monthly.at(-1);
 
   const nearest = c.plan
-    .map((p) => ({ ...p, used: c.km - p.done }))
-    .map((p) => ({ ...p, q: p.used / p.every }))
+    .map((p) => ({ ...p, ...progress(c, p) }))
     .sort((a, b) => b.q - a.q)
     .slice(0, 3);
 
@@ -40,7 +39,7 @@ export function home() {
         <circle cx="52" cy="52" r="44" fill="none" stroke="var(--fill)" stroke-width="10"/>
         <circle class="arc" cx="52" cy="52" r="44" fill="none" stroke="${late ? 'var(--bad)' : 'url(#ringg)'}" stroke-width="10" stroke-linecap="round" transform="rotate(-90 52 52)" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-off="${C * (1 - q)}"/></svg>
         <div class="rc"><b>${late ? '+' + fmt(-left) : fmt(left)}</b><div class="lbl">км</div></div></div>
-      <span class="lbl" style="text-align:center;color:${late ? 'var(--bad)' : 'var(--mut)'}">${late ? 'Просрочено' : '≈ ' + Math.round(left / c.kmPerDay) + ' дней'}</span>
+      <span class="lbl" style="text-align:center;color:${late ? 'var(--bad)' : 'var(--mut)'}">${late ? 'Просрочено' : '≈ ' + Math.round(left / (c.kmPerDay || 40)) + ' дней'}</span>
     </div>
     <div class="card glass st" ${st(3)}><span class="lbl">Траты за ${MONTHS[new Date().getMonth()]}</span>
       <div style="align-self:center"><div class="big"><span data-roll="${thisMonth}" class="month-total"></span> ₴</div><div class="lbl" style="margin-top:6px">≈ ${uah(Math.round(avg / 100) * 100)} в месяц</div></div>
@@ -51,7 +50,7 @@ export function home() {
   <div class="card glass st" ${st(4)}>${nearest
     .map((p, i) => `<div class="it">${ic(i === 0 ? 'tool' : i === 1 ? 'gauge' : 'cal', tone(p.q))}
       <div><div class="t">${esc(p.name)}</div><div class="bar"><i style="--i:${i};width:${Math.min(100, p.q * 100)}%;background:${tone(p.q)}"></i></div></div>
-      <div class="amt" style="color:${p.q >= 1 ? 'var(--bad)' : 'inherit'}">${p.q >= 1 ? 'пора' : fmt(p.every - p.used) + ' ' + p.unit}</div></div>`)
+      <div class="amt" style="color:${p.q >= 1 ? 'var(--bad)' : 'inherit'}">${p.q >= 1 ? 'пора' : fmt(p.left) + ' ' + p.unit}</div></div>`)
     .join('')}</div>
   <div class="sec st" ${st(5)}>Последние траты</div>
   <div class="card glass st recent" ${st(5)}>${recentHTML(c)}</div>`;

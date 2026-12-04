@@ -1,0 +1,112 @@
+import { store } from '../data/store.js';
+import { carImage } from '../cars/carImage.js';
+import { nextService, progress, tone } from '../data/plan.js';
+import { I } from '../ui/icons.js';
+import { fmt, esc } from '../ui/format.js';
+
+const st = (i) => `style="--i:${i}"`;
+
+function carCard(c) {
+  const ns = nextService(c);
+  const left = ns.atKm - c.km;
+  const late = left < 0;
+  const col = late ? 'var(--bad)' : 'var(--ok)';
+  return `<div class="cc glass" data-car="${esc(c.id)}">
+    <div class="row"><div><h2>${esc(`${c.make} ${c.model}`)}</h2><div class="lbl">${esc([c.trim, c.year].filter(Boolean).join(' · '))}</div></div>${c.plate ? `<span class="plate glass" style="margin:0">${esc(c.plate)}</span>` : ''}</div>
+    ${carImage(c)}
+    <div class="row">
+      <button type="button" class="kmb" data-act="km" data-id="${esc(c.id)}" aria-label="Обновить пробег"><div class="lbl">Пробег · <i>обновить</i></div><b>${fmt(c.km)} км</b></button>
+      <span class="pill" style="background:color-mix(in srgb,${col} 18%,transparent);color:${col}">${late ? `${ns.name} просрочено` : `${ns.name} через ${fmt(left)} км`}</span>
+    </div>
+    ${c.vin ? `<div class="vin" style="margin-top:10px">VIN ${esc(c.vin)}</div>` : ''}
+  </div>`;
+}
+
+export function planHTML(c) {
+  let g = '';
+  const belts = c.plan.filter((p) => /Ремень/.test(p.name)).length;
+  return `<div class="srcl"><div><b>${c.plan.length} работ${belts ? ` · ремней навесного: ${belts}` : ''}</b>${esc(c.planSrc || '')}</div></div>
+  <div class="tl">${c.plan
+    .map((p, i) => {
+      const r = progress(c, p);
+      const h = p.g !== g ? ((g = p.g), `<div class="grp">${esc(p.g)}</div>`) : '';
+      return `${h}<div class="it" data-plan="${i}" style="--c:${tone(r.q)}" role="button" tabindex="0" aria-expanded="false">
+        <div><div class="t">${esc(p.name)}</div>
+        <div class="lbl">каждые ${fmt(p.every)} ${p.unit} · ${r.q >= 1 ? 'пора менять' : `осталось ${fmt(r.left)} ${r.unit}`}</div>
+        <div class="bar"><i style="--i:${i % 6};width:${Math.min(100, Math.max(0, r.q * 100))}%;background:${tone(r.q)}"></i></div></div>
+        <b>${Math.max(0, Math.round(r.q * 100))}%</b>
+        <div class="done"><button type="button" class="mini-btn" data-act="plan-done" data-i="${i}">Сделано на ${fmt(c.km)} км</button></div>
+      </div>`;
+    })
+    .join('')}</div>`;
+}
+
+export function garage() {
+  const c = store.car();
+  const cars = store.cars;
+  return `<div class="ttl st" ${st(0)}><h1>Гараж</h1></div>
+  <div class="car-rail st" ${st(1)}>${cars.map(carCard).join('')}</div>
+  ${cars.length > 1 ? `<div class="dots">${cars.map((x) => `<i class="${x.id === c.id ? 'on' : ''}"></i>`).join('')}</div>` : ''}
+  <button type="button" class="btn glass addvin prs st" ${st(2)} data-act="vin"><svg viewBox="0 0 24 24" aria-hidden="true">${I.scan}</svg>Добавить машину по VIN</button>
+  <div class="sec st plan-title" ${st(3)}>Регламент · ${esc(`${c.make} ${c.model}`)}</div>
+  <div class="card glass st plan" ${st(3)}>${planHTML(c)}</div>`;
+}
+
+/** Поведение экрана: листание машин, отметка работ. */
+export function mountGarage(s, { onCarChange, onKm }) {
+  const rail = s.querySelector('.car-rail');
+  const cards = [...rail.children];
+  const ids = cards.map((x) => x.dataset.car);
+  requestAnimationFrame(() => {
+    const t = cards[ids.indexOf(store.car().id)];
+    if (t) rail.scrollLeft = t.offsetLeft - 18 - (rail.clientWidth - t.clientWidth) / 2 + 18;
+  });
+
+  let tm;
+  rail.addEventListener('scroll', () => {
+    const mid = rail.scrollLeft + rail.clientWidth / 2;
+    let best = 0, bd = 1e9;
+    cards.forEach((c, i) => {
+      const dd = c.offsetLeft + c.clientWidth / 2 - mid;
+      const img = c.querySelector('.car');
+      if (img) img.style.transform = `translateX(${-dd * 0.18}px)`;
+      if (Math.abs(dd) < bd) { bd = Math.abs(dd); best = i; }
+    });
+    if (ids[best] === store.car().id) return;
+    store.selectCar(ids[best]);
+    s.querySelectorAll('.dots i').forEach((d, i) => d.classList.toggle('on', i === best));
+    onCarChange();
+    clearTimeout(tm);
+    tm = setTimeout(() => refreshPlan(s), 120);
+  }, { passive: true });
+
+  s.addEventListener('click', (e) => {
+    const km = e.target.closest('[data-act="km"]');
+    if (km) return onKm(km.dataset.id);
+    const done = e.target.closest('[data-act="plan-done"]');
+    if (done) {
+      const c = store.car();
+      const plan = c.plan.map((p, i) => (i === +done.dataset.i ? { ...p, last: p.unit === 'мес' ? new Date().toISOString() : c.km } : p));
+      store.updateCar(c.id, { plan });
+      return refreshPlan(s);
+    }
+    const it = e.target.closest('.tl .it');
+    if (it) {
+      const open = !it.classList.contains('open');
+      s.querySelectorAll('.tl .it.open').forEach((x) => { x.classList.remove('open'); x.setAttribute('aria-expanded', 'false'); });
+      it.classList.toggle('open', open);
+      it.setAttribute('aria-expanded', String(open));
+    }
+  });
+  s.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.tl .it')) { e.preventDefault(); e.target.click(); }
+  });
+}
+
+function refreshPlan(s) {
+  const c = store.car();
+  const tl = s.querySelector('.plan');
+  if (tl) tl.innerHTML = planHTML(c);
+  const t = s.querySelector('.plan-title');
+  if (t) t.textContent = `Регламент · ${c.make} ${c.model}`;
+}

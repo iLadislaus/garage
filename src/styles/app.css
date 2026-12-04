@@ -502,3 +502,4 @@ body {
 .mini-btn.ok { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
 .ckd { color: var(--ok); font-weight: 600; }
 .cks .chips button.on { background: color-mix(in srgb, var(--ok) 22%, transparent); color: var(--ok); }
+.nw { white-space: nowrap; }

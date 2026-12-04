@@ -162,12 +162,34 @@ export const checkStep = (p) => Math.max(3000, Math.min(10000, Math.round(p.ever
  */
 export const interval = (p) => (p.then && p.last > 0 ? { ...p, every: p.then.every, months: p.then.months } : p);
 
-/** Подпись интервала: «каждые 48 000 км или 2 года». */
+const plural = (n, one, few, many) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? few : many);
+const yearsWord = (y) => plural(y, 'год', 'года', 'лет');
+
+/** Срок по-человечески: «12 дней», «5 мес», «1 год 1 мес», «2 года». */
+export function humanDays(days) {
+  if (days < 45) return `${days} ${plural(days, 'день', 'дня', 'дней')}`;
+  const m = Math.round(days / 30.4), y = Math.floor(m / 12), r = m % 12;
+  if (!y) return `${m} мес`;
+  return `${y} ${yearsWord(y)}${r ? ` ${r} мес` : ''}`;
+}
+
+/** Подпись интервала: «каждые 15 000 км» или «каждые 48 000 км или 2 года» (у двойного срока остаток идёт второй строкой). */
 export function everyLabel(p0, fmt = (n) => n.toLocaleString('ru-RU')) {
   const p = interval(p0);
   const m = p.months;
-  const t = !m ? '' : m % 12 ? ` или ${m} мес` : ` или ${m / 12} ${m / 12 === 1 ? 'год' : m / 12 < 5 ? 'года' : 'лет'}`;
-  return `${p0.then && !(p0.last > 0) ? 'первая замена через' : 'каждые'} ${fmt(p.every)} ${p.unit}${t}`;
+  if (!m) return `каждые ${fmt(p.every)} ${p.unit}`;
+  const t = m % 12 ? `${m} мес` : `${m / 12} ${yearsWord(m / 12)}`;
+  return `${p0.then && !(p0.last > 0) ? 'первая замена:' : 'каждые'} ${fmt(p.every)} км или ${t}`;
+}
+
+/** Коротко, для узкой колонки: что наступит раньше, «10 802 км» или «1 год 1 мес». */
+export const leftShort = (r, fmt = (n) => n.toLocaleString('ru-RU')) => (r.unit === 'дн' ? humanDays(Math.max(0, r.left)) : `${fmt(Math.max(0, r.left))} км`);
+
+/** Сколько осталось: «10 802 км», а у двойного срока оба: «1 год 1 мес или 37 800 км». */
+export function leftLabel(r, fmt = (n) => n.toLocaleString('ru-RU')) {
+  const km = `${fmt(Math.max(0, Math.round(r.kmLeft ?? r.left)))} км`;
+  if (r.daysLeft == null) return r.unit === 'дн' ? humanDays(Math.max(0, r.left)) : km;
+  return `${humanDays(Math.max(0, r.daysLeft))} или ${km}`;
 }
 
 /** { q: доля интервала (1 = пора), left: остаток, unit, checked?: пробег проверки, если считаем от неё } */
@@ -190,8 +212,10 @@ export function progress(car, p0) {
   const from = p.last > 0 ? p.lastAt : car.year && `${car.year}-07-01`;
   if (!p.months || !from) return byKm;
   const days = (Date.now() - new Date(from)) / 864e5, total = p.months * 30.4;
-  const byTime = { q: days / total, left: Math.round(total - days), unit: 'дн' };
-  return byTime.q > byKm.q ? byTime : byKm;
+  const daysLeft = Math.round(total - days);
+  // Оба остатка нужны для подписи: «1 год 1 мес или 37 800 км», q — по тому, что наступит раньше.
+  const both = { kmLeft: byKm.left, daysLeft };
+  return days / total > byKm.q ? { q: days / total, left: daysLeft, unit: 'дн', ...both } : { ...byKm, ...both };
 }
 
 export const tone = (q) => (q >= 1 ? 'var(--bad)' : q > 0.85 ? 'var(--warn)' : 'var(--ok)');

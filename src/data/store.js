@@ -4,6 +4,7 @@
 import { demo } from './demo.js';
 import { DEFAULT_MY_STATIONS } from './stations.js';
 import { push, sync, pendingBox } from './sync.js';
+import { upgradePlan } from './plan.js';
 
 const PREFS = 'garage:prefs';
 const OWN = 'garage:expenses';
@@ -17,6 +18,16 @@ const save = (k, v) => {
 
 const own = load(OWN, []);
 const cars = load(CARS, null) || demo.cars;
+/** Привести сохранённые регламенты к текущим шаблонам (например, два ремня у Сонаты). */
+function upgradeCars(list) {
+  let changed = false;
+  for (const c of list) {
+    const plan = upgradePlan(c);
+    if (plan) { c.plan = plan; changed = true; push('car', c); }
+  }
+  return changed;
+}
+if (upgradeCars(cars)) save(CARS, cars);
 // Локальные (только на этом устройстве) настройки, в облако не уходят.
 const LOCAL_PREFS = ['carId', 'theme'];
 const sharedPrefs = (p) => Object.fromEntries(Object.entries(p).filter(([k]) => !LOCAL_PREFS.includes(k)));
@@ -134,6 +145,7 @@ export const store = {
     if (rc?.length) {
       const mine = cars.filter((c) => ids('car').has(c.id));
       cars.splice(0, cars.length, ...rc.filter((c) => !ids('car').has(c.id)), ...mine);
+      upgradeCars(cars);
       save(CARS, cars);
     }
     const pend = ids('expense'), gone = ids('del-expense');

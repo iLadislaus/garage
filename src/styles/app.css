@@ -470,3 +470,4 @@ body {
 .setkm { margin: 14px auto 0; padding: 12px 22px; font-weight: 700; font-size: 17px; color: var(--ac); }
 /* ряд категорий прокручивается вбок: край растворяется, а не обрезается */
 .xsheet .cats { -webkit-mask: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 34px), transparent); mask: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 34px), transparent); }
+.mini-btn.alt { background: var(--fill); color: var(--ink); margin-left: 6px; }

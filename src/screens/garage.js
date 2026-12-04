@@ -1,6 +1,6 @@
 import { store } from '../data/store.js';
 import { carImage } from '../cars/carImage.js';
-import { nextService, progress, tone, worksWithoutKm, canCheck, checkStep } from '../data/plan.js';
+import { nextService, progress, tone, worksWithoutKm, canCheck, checkStep, everyLabel } from '../data/plan.js';
 import { I } from '../ui/icons.js';
 import { fmt, esc, relDay } from '../ui/format.js';
 import { kmNum } from '../ui/kmfield.js';
@@ -37,7 +37,7 @@ export function planHTML(c0) {
       const h = p.g !== g ? ((g = p.g), `<div class="grp">${esc(p.g)}</div>`) : '';
       return `${h}<div class="it" data-plan="${i}" style="--c:${tone(r.q)}" role="button" tabindex="0" aria-expanded="false">
         <div><div class="t">${esc(p.name)}</div>
-        <div class="lbl">${r.checked ? `<span class="ckd">✓ в норме на ${fmt(r.checked)} км</span> · ${r.q >= 1 ? 'пора проверить' : `проверить через ${fmt(r.left)} км`}` : `каждые ${fmt(p.every)} ${p.unit} · ${r.q >= 1 ? (canCheck(p) ? 'заменить или проверить' : 'пора менять') : `осталось ${fmt(r.left)} ${r.unit}`}`}</div>
+        <div class="lbl">${r.checked ? `<span class="ckd">✓ в норме на ${fmt(r.checked)} км</span> · ${r.q >= 1 ? 'пора проверить' : `проверить через ${fmt(r.left)} км`}` : `${everyLabel(p, fmt)} · ${r.q >= 1 ? (canCheck(p) ? 'заменить или проверить' : 'пора менять') : `осталось ${fmt(r.left)} ${r.unit}`}`}</div>
         <div class="bar"><i style="--i:${i % 6};width:${Math.min(100, Math.max(0, r.q * 100))}%;background:${tone(r.q)}"></i></div></div>
         <b>${Math.max(0, Math.round(r.q * 100))}%</b>
         <div class="done">${p.unit === 'км' ? `<label class="kmf donekm"><span class="lbl">На пробеге</span><input data-donekm="${i}" inputmode="numeric" enterkeyhint="done" maxlength="9" value="${fmt(c.km || 0)}" aria-label="Пробег, на котором заменили или проверили" autocomplete="off"><span class="lbl">км</span></label>` : ''}
@@ -103,7 +103,7 @@ export function mountGarage(s, { onCarChange, onKm }) {
       const at = inp ? kmNum(inp.value) : c.km;
       if (inp && !(at > 0)) return inp.focus();
       // «Проверено, в норме»: замену не отмечаем, только дату и пробег проверки.
-      const mark = (p) => (check ? { ...p, checked: { km: at, at: new Date().toISOString() } } : { ...p, last: p.unit === 'мес' ? new Date().toISOString() : at });
+      const mark = (p) => (check ? { ...p, checked: { km: at, at: new Date().toISOString() } } : { ...p, last: p.unit === 'мес' ? new Date().toISOString() : at, ...(p.unit === 'км' ? { lastAt: new Date().toISOString() } : {}) });
       const plan = c.plan.map((p, i) => (hit(p, i) ? mark(p) : p));
       store.updateCar(c.id, { plan });
       if (at > (c.km || 0)) store.updateCar(c.id, { km: at });

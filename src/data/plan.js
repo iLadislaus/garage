@@ -1,5 +1,7 @@
 // Регламент ТО: шаблоны по модели и расчёт «сколько осталось».
 // Пункт: { g: группа, name, every, unit: 'км' | 'мес', last: пробег (км) или дата ISO (мес) последнего выполнения }
+// Необязательно: months — ещё и срок в месяцах («что наступит раньше»), lastAt — дата последней замены (для км-пунктов),
+// then: { every, months } — интервал после первой замены, если он другой (антифриз).
 // Шаблоны черновые, их правит владелец. Точный регламент подтверждаем по сервисной книжке.
 
 const km = (g, name, every, last = 0, extra = {}) => ({ g, name, every, unit: 'км', last, ...extra });
@@ -25,8 +27,8 @@ const G25_BELTS = [
  *  - масло: тяжёлые условия 5 000 миль / 6 мес → 8 000 км;
  *  - масло АКПП: в обычных условиях «не проверять, не менять», в тяжёлых замена каждые 60 000 миль (96 000 км) → 90 000 км,
  *    жидкость Hyundai ATF SP4M-1, 6,5 л;
- *  - антифриз: первая замена 120 000 миль или 10 лет, дальше 30 000 миль / 2 года; при ~13 000 км в год
- *    10 лет наступают раньше, поэтому 120 000 км;
+ *  - антифриз: первая замена 120 000 миль или 10 лет; после первой замены 30 000 миль (48 000 км) или 2 года,
+ *    что наступит раньше. Первый интервал берём 120 000 км: при ~13 000 км в год 10 лет наступают раньше;
  *  - тормозная жидкость: 48 000 миль / 4 года → 40 000 км (≈4 года при ~13 000 км/год);
  *  - салонный фильтр 16 000 миль / 2 года, воздушный 24 000 миль: в тяжёлых условиях чаще, берём 15 000 и 30 000 км;
  *  - свечи 96 000 миль (154 000 км), в тяжёлых условиях «чаще» без цифры: оставляем 90 000 км;
@@ -41,7 +43,7 @@ const SONATA_DN8_25 = [
   km('Двигатель', 'Свечи зажигания', 90000),
   ...G25_BELTS,
   km('Двигатель', 'Цепь ГРМ, проверка', 90000),
-  km('Жидкости', 'Антифриз', 120000),
+  km('Жидкости', 'Антифриз', 120000, 0, { months: 120, then: { every: 48000, months: 24 } }),
   km('Жидкости', 'Тормозная жидкость', 40000),
   km('Жидкости', ATF, 90000),
   km('Фильтры', 'Салонный фильтр', 15000),
@@ -92,7 +94,8 @@ export function upgradePlan(car) {
     else if (p.name === ATF_OLD) out.push({ ...tpl.get(ATF), last: p.last });
     else {
       const t = tpl.get(p.name);
-      out.push(t && t.unit === p.unit && t.every !== p.every ? { ...p, every: t.every } : p);
+      const same = !t || t.unit !== p.unit || (t.every === p.every && t.months === p.months && JSON.stringify(t.then) === JSON.stringify(p.then));
+      out.push(same ? p : { ...p, every: t.every, ...(t.months ? { months: t.months } : {}), ...(t.then ? { then: t.then } : {}) });
     }
   }
   const plan = JSON.stringify(out) === JSON.stringify(car.plan) ? null : out;
@@ -123,7 +126,7 @@ export function planWithHistory(car, expenses = []) {
     for (const w of e.details?.works || []) {
       for (const name of ALIASES[w] || [w]) {
         const b = best.get(name) || { km: 0, at: '' };
-        if (km > b.km) b.km = km;
+        if (km > b.km) { b.km = km; b.kmAt = e.at; }
         if (e.at > b.at) b.at = e.at;
         best.set(name, b);
       }
@@ -135,7 +138,7 @@ export function planWithHistory(car, expenses = []) {
     const b = best.get(p.name);
     if (!b) return p;
     if (p.unit === 'мес') return b.at && (!p.last || b.at > p.last) ? { ...p, last: b.at } : p;
-    return b.km > (p.last || 0) ? { ...p, last: b.km } : p;
+    return b.km > (p.last || 0) ? { ...p, last: b.km, lastAt: b.kmAt } : p;
   });
 }
 
@@ -153,8 +156,23 @@ export const canCheck = (p) => p.unit === 'км' && !/^Масло и масля�
 /** Через сколько км снова проверить после «в норме»: треть интервала, но не больше 10 000. */
 export const checkStep = (p) => Math.max(3000, Math.min(10000, Math.round(p.every / 3 / 1000) * 1000));
 
+/**
+ * Действующий интервал пункта: после первой замены у некоторых пунктов он другой
+ * (антифриз Hyundai: первый раз 120 000 миль или 10 лет, дальше 30 000 миль или 2 года).
+ */
+export const interval = (p) => (p.then && p.last > 0 ? { ...p, every: p.then.every, months: p.then.months } : p);
+
+/** Подпись интервала: «каждые 48 000 км или 2 года». */
+export function everyLabel(p0, fmt = (n) => n.toLocaleString('ru-RU')) {
+  const p = interval(p0);
+  const m = p.months;
+  const t = !m ? '' : m % 12 ? ` или ${m} мес` : ` или ${m / 12} ${m / 12 === 1 ? 'год' : m / 12 < 5 ? 'года' : 'лет'}`;
+  return `${p0.then && !(p0.last > 0) ? 'первая замена через' : 'каждые'} ${fmt(p.every)} ${p.unit}${t}`;
+}
+
 /** { q: доля интервала (1 = пора), left: остаток, unit, checked?: пробег проверки, если считаем от неё } */
-export function progress(car, p) {
+export function progress(car, p0) {
+  const p = interval(p0);
   if (p.unit === 'мес') {
     const days = (Date.now() - new Date(p.last)) / 864e5;
     const total = p.every * 30.4;
@@ -167,7 +185,13 @@ export function progress(car, p) {
     return { q: used / step, left: step - used, unit: 'км', checked: ck };
   }
   const used = car.km - p.last;
-  return { q: used / p.every, left: p.every - used, unit: 'км' };
+  const byKm = { q: used / p.every, left: p.every - used, unit: 'км' };
+  // Срок в месяцах: от даты последней замены, а до первой замены — от года выпуска.
+  const from = p.last > 0 ? p.lastAt : car.year && `${car.year}-07-01`;
+  if (!p.months || !from) return byKm;
+  const days = (Date.now() - new Date(from)) / 864e5, total = p.months * 30.4;
+  const byTime = { q: days / total, left: Math.round(total - days), unit: 'дн' };
+  return byTime.q > byKm.q ? byTime : byKm;
 }
 
 export const tone = (q) => (q >= 1 ? 'var(--bad)' : q > 0.85 ? 'var(--warn)' : 'var(--ok)');

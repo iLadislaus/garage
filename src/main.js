@@ -33,7 +33,7 @@ app.innerHTML = `<div class="wall" aria-hidden="true"><i class="o1"></i><i class
     <button type="button" class="fab glass" aria-label="Добавить трату"><svg viewBox="0 0 24 24" aria-hidden="true">${I.plus}</svg></button>
   </div>
   <div class="scrim"></div>
-  <form class="sheet xsheet glass strong" aria-labelledby="addttl" novalidate></form>
+  <form class="sheet xsheet tall glass strong" aria-labelledby="addttl" novalidate></form>
   <form class="sheet vsheet glass strong" aria-labelledby="vinttl" novalidate></form>
   <form class="sheet ksheet glass strong" aria-label="Пробег" novalidate></form>
   <form class="sheet esheet glass strong" aria-labelledby="expttl" novalidate></form>
@@ -179,6 +179,8 @@ isl.addEventListener('click', () => isl.classList.remove('big'));
 
 /* машины: добавление по VIN и пробег */
 initSheets(app);
+// Экран не увеличивается щипком и двойным тапом, как в Aurum (Safari на iOS игнорирует user-scalable=no).
+document.addEventListener('gesturestart', (e) => e.preventDefault());
 const addCar = initAddCar(app, (c) => {
   applyCar();
   show(1);
@@ -192,6 +194,8 @@ view.addEventListener('click', (e) => {
   if (e.target.closest('[data-act="vin"]')) addCar.open();
   const aa = e.target.closest('[data-act^="aurum-"]')?.dataset.act;
   if (aa) aurumAct(aa);
+  const km = tab === 0 && e.target.closest('[data-act="km"]');
+  if (km) mileage.open(km.dataset.id);
   const ex = e.target.closest('[data-exp]');
   if (ex) expSheet.open(ex.dataset.exp);
 });

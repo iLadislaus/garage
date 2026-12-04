@@ -25,7 +25,7 @@ export function initExpenseSheet(app, onDeleted, onEdit) {
       <div class="ehd">${ic(k.icon, k.color)}<div><b id="expttl">${k.name}</b><span class="lbl">${esc(when(e.at))}${car ? ` · ${esc(`${car.make} ${car.model}`)}` : ''}${e.details?.km ? ` · ${fmt(e.details.km)} км` : ''}</span></div></div>
       <div class="amtv">−${fmt(e.amount)}<span class="cur">₴</span></div>
       ${e.note ? `<div class="det"><span class="lbl">Подробности</span><div class="enote">${esc(e.note)}</div></div>` : ''}
-      ${e.cat === 'service' && e.details?.works?.length && !(e.details?.km > 0) ? `<div class="enokm"><b>Не указан пробег</b><span class="lbl">Без него регламент не знает, когда сделаны эти работы. Нажмите «Изменить» и впишите пробег в тот день.</span></div>` : ''}
+      ${e.cat === 'service' && (e.details?.works?.length || e.details?.checked?.length) && !(e.details?.km > 0) ? `<div class="enokm"><b>Не указан пробег</b><span class="lbl">Без него регламент не знает, когда сделаны эти работы. Нажмите «Изменить» и впишите пробег в тот день.</span></div>` : ''}
       <button class="save" type="button" data-act="edit">Изменить</button>
       <button class="save del" type="submit">Удалить трату</button>
       <button type="button" class="link ecancel" data-act="close">Отмена</button>`;

@@ -1,0 +1,246 @@
+// Лист «Новая трата»: категория, сумма с клавиатуры, детали по категории.
+import { store } from '../data/store.js';
+import { CATEGORIES } from '../data/categories.js';
+import { badge, FUELS, WASH, TIRE_TYPES } from '../data/stations.js';
+import { ic } from '../ui/icons.js';
+import { fmt, esc } from '../ui/format.js';
+
+const CAT_KEYS = Object.keys(CATEGORIES);
+const SEASONS = ['Лето → зима', 'Зима → лето'];
+const STORAGE = ['Не нужно', 'На сезон'];
+const QTY = ['2 шины', '4 шины'];
+const WHERE = ['Дилер', 'Независимый сервис', 'Сам'];
+const INSURANCE = ['ОСАГО', 'КАСКО', 'Зелёная карта'];
+const OTHER = 'Другая';
+
+const fresh = () => ({
+  cat: 'fuel', amt: '',
+  station: store.prefs.myStations[0] || OTHER, stationOther: '', fuel: 1, liters: 40,
+  works: new Set(), service: '',
+  repairWhat: '', repairWhere: 1,
+  tireType: 1, season: 0, storage: 0, qty: 1, tireSize: '',
+  wash: new Set([1]), washWhere: '',
+  insType: 0,
+  comment: '',
+});
+let S = fresh();
+
+const chips = (grp, arr, cur) =>
+  `<div class="chips">${arr.map((x, i) => `<button type="button" data-grp="${grp}" data-v="${i}" class="${i === cur ? 'on' : ''}" aria-pressed="${i === cur}">${esc(x)}</button>`).join('')}</div>`;
+const multi = (grp, arr, set) =>
+  `<div class="chips">${arr.map((x, i) => `<button type="button" data-multi="${grp}" data-v="${i}" class="${set.has(i) ? 'on' : ''}" aria-pressed="${set.has(i)}">${esc(x)}</button>`).join('')}</div>`;
+const input = (key, ph, val) => `<input data-in="${key}" value="${esc(val)}" placeholder="${esc(ph)}" aria-label="${esc(ph)}" autocomplete="off">`;
+
+const washList = () => [...WASH, ...store.prefs.washCustom];
+const planWorks = () => store.car().plan.map((p) => p.name);
+const stationName = () => (S.station === OTHER ? S.stationOther.trim() || OTHER : S.station);
+const amount = () => +S.amt || 0;
+
+function nowLabel() {
+  const d = new Date();
+  return `сегодня, ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+function subLabel() {
+  if (S.cat === 'fuel' && amount() && S.liters) return `${(amount() / S.liters).toFixed(2).replace('.', ',')} ₴ за литр · ${nowLabel()}`;
+  return nowLabel();
+}
+
+function detHTML() {
+  switch (S.cat) {
+    case 'fuel': {
+      const my = store.prefs.myStations.map(badge);
+      return `<div class="det"><span class="lbl">АЗС</span><div class="chips">${my
+        .map((b) => `<button type="button" data-station="${esc(b.name)}" class="${S.station === b.name ? 'on' : ''}"><span class="stb" style="background:${b.bg};color:${b.fg}">${esc(b.abbr)}</span>${esc(b.name)}</button>`)
+        .join('')}<button type="button" data-station="${OTHER}" class="ghost${S.station === OTHER ? ' on' : ''}">＋ Другая</button></div>
+        ${S.station === OTHER ? input('stationOther', 'Название АЗС', S.stationOther) : ''}
+        <span class="lbl">Топливо</span>${chips('fuel', FUELS, S.fuel)}
+        <div class="rowl"><span class="lbl">Литров</span><div class="stp"><button type="button" data-lt="-1" aria-label="Меньше">−</button><b class="lit">${S.liters} л</b><button type="button" data-lt="1" aria-label="Больше">+</button></div></div></div>`;
+    }
+    case 'service':
+      return `<div class="det"><span class="lbl">Отметить работы из регламента</span>${multi('works', planWorks(), S.works)}<span class="lbl">Сервис</span>${input('service', 'Например, официальный дилер', S.service)}</div>`;
+    case 'repair':
+      return `<div class="det"><span class="lbl">Что чинили</span>${input('repairWhat', 'Например, стойка стабилизатора', S.repairWhat)}<span class="lbl">Где</span>${chips('repairWhere', WHERE, S.repairWhere)}</div>`;
+    case 'tires':
+      return `<div class="det"><span class="lbl">Тип работ</span>${chips('tireType', TIRE_TYPES, S.tireType)}${
+        S.tireType === 1
+          ? `<span class="lbl">Сезон</span>${chips('season', SEASONS, S.season)}<span class="lbl">Хранение шин</span>${chips('storage', STORAGE, S.storage)}`
+          : `<span class="lbl">Количество и размер</span>${chips('qty', QTY, S.qty)}${input('tireSize', 'Например, 235/45 R18 Nokian', S.tireSize)}`
+      }</div>`;
+    case 'wash':
+      return `<div class="det"><span class="lbl">Услуги, можно несколько</span>${multi('wash', washList(), S.wash)}
+        <div class="azadd"><input id="wnew" placeholder="Своя услуга" aria-label="Своя услуга" autocomplete="off"><button type="button" class="btn prs" data-act="wash-add">Добавить</button></div>
+        <span class="lbl">Где</span>${input('washWhere', 'Например, детейлинг-центр', S.washWhere)}</div>`;
+    case 'insurance':
+      return `<div class="det"><span class="lbl">Полис</span>${chips('insType', INSURANCE, S.insType)}<span class="lbl">Комментарий</span>${input('comment', 'Необязательно', S.comment)}</div>`;
+    default:
+      return `<div class="det"><span class="lbl">Комментарий</span>${input('comment', 'Необязательно', S.comment)}</div>`;
+  }
+}
+
+function sheetHTML() {
+  const c = store.car();
+  return `<div class="grab"></div>
+  <div class="shd"><b id="addttl">Новая трата</b><span class="lbl">${esc(`${c.make} ${c.model}`)} · ${fmt(c.km)} км</span></div>
+  <div class="cats" role="radiogroup" aria-label="Категория">${CAT_KEYS.map((k) => {
+    const x = CATEGORIES[k];
+    return `<button type="button" role="radio" aria-checked="${k === S.cat}" class="cat${k === S.cat ? ' on' : ''}" data-cat="${k}">${ic(x.icon, x.color)}${x.name}</button>`;
+  }).join('')}</div>
+  <div class="amtv" aria-live="polite"><span class="av">${fmt(amount())}</span><span class="cur">₴</span></div>
+  <div class="lbl sub" style="text-align:center">${subLabel()}</div>
+  <div class="detw">${detHTML()}</div>
+  <div class="keys">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', '⌫'].map((k) => `<button type="button" data-k="${k}" aria-label="${k === '⌫' ? 'Стереть' : k}">${k}</button>`).join('')}</div>
+  <button class="save" type="submit"${amount() ? '' : ' disabled'}>Сохранить</button>`;
+}
+
+function noteFor() {
+  switch (S.cat) {
+    case 'fuel': return `${stationName()} · ${S.liters} л ${FUELS[S.fuel]}`;
+    case 'service': {
+      const w = [...S.works].map((i) => planWorks()[i]);
+      return [w.join(', '), S.service.trim()].filter(Boolean).join(' · ') || 'ТО';
+    }
+    case 'repair': return [S.repairWhat.trim() || 'Ремонт', WHERE[S.repairWhere]].join(' · ');
+    case 'tires':
+      return S.tireType === 1
+        ? `Переобувка, ${SEASONS[S.season].toLowerCase()}${S.storage ? ', хранение' : ''}`
+        : `Покупка шин, ${QTY[S.qty]}${S.tireSize.trim() ? ' · ' + S.tireSize.trim() : ''}`;
+    case 'wash': return [...S.wash].map((i) => washList()[i]).join(', ') || 'Мойка';
+    case 'insurance': return [INSURANCE[S.insType], S.comment.trim()].filter(Boolean).join(' · ');
+    default: return S.comment.trim();
+  }
+}
+
+function detailsFor() {
+  switch (S.cat) {
+    case 'fuel': return { station: stationName(), fuel: FUELS[S.fuel], liters: S.liters };
+    case 'service': return { works: [...S.works].map((i) => planWorks()[i]), service: S.service.trim() };
+    case 'repair': return { what: S.repairWhat.trim(), where: WHERE[S.repairWhere] };
+    case 'tires': return S.tireType === 1
+      ? { type: 'swap', season: SEASONS[S.season], storage: !!S.storage }
+      : { type: 'buy', qty: S.qty ? 4 : 2, size: S.tireSize.trim() };
+    case 'wash': return { services: [...S.wash].map((i) => washList()[i]), where: S.washWhere.trim() };
+    case 'insurance': return { policy: INSURANCE[S.insType] };
+    default: return {};
+  }
+}
+
+/**
+ * Подключает лист к оболочке.
+ * @param {HTMLElement} app
+ * @param {(e: object) => void} onSaved
+ */
+export function initAddSheet(app, onSaved) {
+  const sheet = app.querySelector('.sheet');
+  const fab = app.querySelector('.fab');
+  const isOpen = () => app.classList.contains('addopen');
+
+  const renderAmount = () => {
+    const av = sheet.querySelector('.av');
+    av.innerHTML = `<span class="pop">${fmt(amount())}</span>`;
+    sheet.querySelector('.sub').textContent = subLabel();
+    sheet.querySelector('.save').disabled = !amount();
+  };
+  const renderDet = () => {
+    sheet.querySelector('.detw').innerHTML = detHTML();
+    sheet.querySelector('.sub').textContent = subLabel();
+  };
+
+  function open() {
+    sheet.innerHTML = sheetHTML();
+    app.classList.add('addopen');
+    fab.setAttribute('aria-label', 'Закрыть');
+    sheet.setAttribute('aria-hidden', 'false');
+  }
+  function close() {
+    app.classList.remove('addopen');
+    fab.setAttribute('aria-label', 'Добавить трату');
+    sheet.setAttribute('aria-hidden', 'true');
+    document.activeElement?.blur?.();
+  }
+
+  fab.addEventListener('click', () => (isOpen() ? close() : open()));
+  app.querySelector('.scrim').addEventListener('click', close);
+
+  const key = (k) => {
+    if (k === '⌫') S.amt = S.amt.slice(0, -1);
+    else if (S.amt.length < 7) S.amt = (S.amt + k).replace(/^0+/, '');
+    renderAmount();
+  };
+
+  sheet.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const d = b.dataset;
+    if (d.k) return key(d.k);
+    if (d.cat) {
+      S.cat = d.cat;
+      sheet.querySelectorAll('.cat').forEach((x) => {
+        x.classList.toggle('on', x === b);
+        x.setAttribute('aria-checked', x === b);
+      });
+      return renderDet();
+    }
+    if (d.station) { S.station = d.station; return renderDet(); }
+    if (d.grp) { S[d.grp] = +d.v; return renderDet(); }
+    if (d.multi) {
+      const set = S[d.multi], v = +d.v;
+      set.has(v) ? set.delete(v) : set.add(v);
+      b.classList.toggle('on', set.has(v));
+      b.setAttribute('aria-pressed', set.has(v));
+      return;
+    }
+    if (d.lt) {
+      S.liters = Math.max(1, Math.min(200, S.liters + +d.lt));
+      sheet.querySelector('.lit').textContent = `${S.liters} л`;
+      sheet.querySelector('.sub').textContent = subLabel();
+      return;
+    }
+    if (d.act === 'wash-add') {
+      const inp = sheet.querySelector('#wnew');
+      const v = inp.value.trim();
+      if (!v) return inp.focus();
+      const list = washList();
+      let i = list.findIndex((x) => x.toLowerCase() === v.toLowerCase());
+      if (i < 0) {
+        store.savePrefs({ washCustom: [...store.prefs.washCustom, v] });
+        i = washList().length - 1;
+      }
+      S.wash.add(i);
+      renderDet();
+    }
+  });
+
+  sheet.addEventListener('input', (e) => {
+    const k = e.target.dataset.in;
+    if (k) S[k] = e.target.value;
+  });
+  sheet.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.id === 'wnew') {
+      e.preventDefault();
+      sheet.querySelector('[data-act="wash-add"]').click();
+    }
+  });
+
+  // Клавиатура компьютера: цифры, Backspace, Esc.
+  addEventListener('keydown', (e) => {
+    if (!isOpen()) return;
+    if (e.key === 'Escape') return close();
+    if (e.target.matches?.('input')) return;
+    if (/^\d$/.test(e.key)) key(e.key);
+    else if (e.key === 'Backspace') key('⌫');
+  });
+
+  sheet.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = amount();
+    if (!v) return;
+    const item = store.addExpense({ cat: S.cat, amount: v, note: noteFor(), details: detailsFor() });
+    close();
+    const cat = S.cat;
+    S = { ...fresh(), cat, station: S.station, fuel: S.fuel };
+    setTimeout(() => onSaved(item), 420);
+  });
+
+  sheet.setAttribute('aria-hidden', 'true');
+  return { open, close };
+}

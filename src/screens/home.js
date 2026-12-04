@@ -11,7 +11,7 @@ const MONTHS = ['январь', 'февраль', 'март', 'апрель', '�
 
 export function home() {
   const c = store.car();
-  const { expenses, monthly } = store.data;
+  const monthly = store.monthly();
   const ns = c.nextService;
   const left = ns.atKm - c.km;
   const late = left < 0;
@@ -25,11 +25,6 @@ export function home() {
     .map((p) => ({ ...p, q: p.used / p.every }))
     .sort((a, b) => b.q - a.q)
     .slice(0, 3);
-
-  const recent = expenses
-    .filter((e) => e.carId === c.id)
-    .sort((a, b) => b.at.localeCompare(a.at))
-    .slice(0, 4);
 
   return `<div class="ttl st" ${st(0)}><h1>Общее</h1></div>
   <div class="hero st" ${st(1)}>
@@ -48,7 +43,7 @@ export function home() {
       <span class="lbl" style="text-align:center;color:${late ? 'var(--bad)' : 'var(--mut)'}">${late ? 'Просрочено' : '≈ ' + Math.round(left / c.kmPerDay) + ' дней'}</span>
     </div>
     <div class="card glass st" ${st(3)}><span class="lbl">Траты за ${MONTHS[new Date().getMonth()]}</span>
-      <div style="align-self:center"><div class="big"><span data-roll="${thisMonth}"></span> ₴</div><div class="lbl" style="margin-top:6px">≈ ${uah(Math.round(avg / 100) * 100)} в месяц</div></div>
+      <div style="align-self:center"><div class="big"><span data-roll="${thisMonth}" class="month-total"></span> ₴</div><div class="lbl" style="margin-top:6px">≈ ${uah(Math.round(avg / 100) * 100)} в месяц</div></div>
       <svg viewBox="0 0 120 36" style="width:100%;height:36px;overflow:visible" aria-hidden="true"><path class="drawn" d="${spark(monthly, 120, 34)}" fill="none" stroke="var(--ac)" stroke-width="2.6" stroke-linecap="round" pathLength="1" stroke-dasharray="1"/></svg>
     </div>
   </div>
@@ -59,14 +54,20 @@ export function home() {
       <div class="amt" style="color:${p.q >= 1 ? 'var(--bad)' : 'inherit'}">${p.q >= 1 ? 'пора' : fmt(p.every - p.used) + ' ' + p.unit}</div></div>`)
     .join('')}</div>
   <div class="sec st" ${st(5)}>Последние траты</div>
-  <div class="card glass st" ${st(5)}>${
-    recent.length
-      ? recent
-          .map((e) => {
-            const k = CATEGORIES[e.cat];
-            return `<div class="it">${ic(k.icon, k.color)}<div><div class="t">${k.name}</div><div class="lbl">${esc(e.note || '')}</div></div><div class="amt">−${uah(e.amount)}<div class="lbl">${relDay(e.at)}</div></div></div>`;
-          })
-          .join('')
-      : '<div class="empty"><b>Трат пока нет</b><span class="lbl">Нажмите «+», чтобы записать первую</span></div>'
-  }</div>`;
+  <div class="card glass st recent" ${st(5)}>${recentHTML(c)}</div>`;
+}
+
+export function recentHTML(c = store.car()) {
+  const recent = store
+    .expenses()
+    .filter((e) => e.carId === c.id)
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, 4);
+  if (!recent.length) return '<div class="empty"><b>Трат пока нет</b><span class="lbl">Нажмите «+», чтобы записать первую</span></div>';
+  return recent
+    .map((e) => {
+      const k = CATEGORIES[e.cat];
+      return `<div class="it">${ic(k.icon, k.color)}<div><div class="t">${k.name}</div><div class="lbl">${esc(e.note || '')}</div></div><div class="amt">−${uah(e.amount)}<div class="lbl">${relDay(e.at)}</div></div></div>`;
+    })
+    .join('');
 }

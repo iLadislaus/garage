@@ -2,6 +2,14 @@ import { fmt } from './format.js';
 
 /** Цифры «прокручиваются» как на одометре. */
 export function roll(el, n) {
+  const want = [...fmt(n)].filter((c) => /\d/.test(c));
+  const have = el.querySelectorAll('.dg > span');
+  el.setAttribute('aria-label', fmt(n));
+  if (el.classList.contains('roll') && have.length === want.length) {
+    have.forEach((s, i) => s.style.setProperty('--v', want[i]));
+    return;
+  }
+  el.classList.remove('roll');
   let k = 0;
   el.innerHTML = [...fmt(n)]
     .map((ch) =>
@@ -10,7 +18,6 @@ export function roll(el, n) {
         : '<span class="sp"></span>'
     )
     .join('');
-  el.setAttribute('aria-label', fmt(n));
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('roll')));
 }
 

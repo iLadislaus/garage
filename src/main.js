@@ -2,7 +2,10 @@ import './styles/app.css';
 import { store } from './data/store.js';
 import { I, TABS } from './ui/icons.js';
 import { roll } from './ui/roll.js';
-import { home } from './screens/home.js';
+import { home, recentHTML } from './screens/home.js';
+import { initAddSheet } from './sheets/addExpense.js';
+import { CATEGORIES } from './data/categories.js';
+import { uah, esc } from './ui/format.js';
 import { placeholder } from './screens/placeholder.js';
 
 const SCREENS = [home, placeholder('Гараж'), placeholder('Аналитика'), placeholder('Я')];
@@ -18,7 +21,9 @@ app.innerHTML = `<div class="wall" aria-hidden="true"><i class="o1"></i><i class
   <div class="dock">
     <nav class="tabbar glass" aria-label="Разделы"><i class="lens"></i>${TABS.map(([t, s], i) => `<button type="button" data-t="${i}"><svg viewBox="0 0 24 24" aria-hidden="true">${s}</svg>${t}</button>`).join('')}</nav>
     <button type="button" class="fab glass" aria-label="Добавить трату"><svg viewBox="0 0 24 24" aria-hidden="true">${I.plus}</svg></button>
-  </div>`;
+  </div>
+  <div class="scrim"></div>
+  <form class="sheet glass strong" aria-labelledby="addttl" novalidate></form>`;
 
 // Преломление стекла через SVG-фильтр работает только в Chrome; в Safari остаётся обычное размытие.
 if (/Chrome\//.test(navigator.userAgent)) app.classList.add('refract');
@@ -143,15 +148,28 @@ function show(i, { hop = true } = {}) {
 
 /* «остров»: короткое сообщение внутри приложения (это не системный Dynamic Island) */
 let islT;
-function island(title, text) {
-  isl.querySelector('.ic').innerHTML = `<span class="isvg"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round">${I.plus}</svg></span><div><small>${title}</small><b>${text}</b></div>`;
+function island(title, text, ok = false) {
+  const icon = ok
+    ? `<span class="isvg ok"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path class="drawn" d="${'M5 12.5l4.5 4.5L19 7.5'}" pathLength="1" stroke-dasharray="1"/></svg></span>`
+    : `<span class="isvg"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round">${I.plus}</svg></span>`;
+  isl.querySelector('.ic').innerHTML = `${icon}<div><small>${title}</small><b>${text}</b></div>`;
   isl.classList.add('big');
   clearTimeout(islT);
-  islT = setTimeout(() => isl.classList.remove('big'), 3200);
+  islT = setTimeout(() => isl.classList.remove('big'), 3600);
 }
 isl.addEventListener('click', () => isl.classList.remove('big'));
 
-$('.fab').addEventListener('click', () => island('Добавление трат', 'Переносим следующим шагом'));
+/* после сохранения траты: «остров» и обновление «Общего» на месте */
+initAddSheet(app, (item) => {
+  const k = CATEGORIES[item.cat];
+  island(esc(`${k.name} · ${item.note}`), `−${uah(item.amount)} записано`, true);
+  if (tab !== 0) return show(0);
+  const s = view.querySelector('.scr:not(.out)');
+  const total = s.querySelector('.month-total');
+  if (total) roll(total, store.monthly().at(-1));
+  const recent = s.querySelector('.recent');
+  if (recent) recent.innerHTML = recentHTML();
+});
 
 applyTheme();
 applyCar();

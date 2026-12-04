@@ -16,6 +16,7 @@ import { needsOnboarding, openOnboarding } from './screens/onboarding.js';
 import { fmt } from './ui/format.js';
 import { CATEGORIES } from './data/categories.js';
 import { uah, esc } from './ui/format.js';
+import { aurum, loadAurum, linkAurum, unlinkAurum, aurumCardHTML, aurumBannerHTML, initAurumSheet } from './sheets/aurum.js';
 
 const SCREENS = [home, garage, stats, me];
 const app = document.getElementById('app');
@@ -36,6 +37,7 @@ app.innerHTML = `<div class="wall" aria-hidden="true"><i class="o1"></i><i class
   <form class="sheet vsheet glass strong" aria-labelledby="vinttl" novalidate></form>
   <form class="sheet ksheet glass strong" aria-label="Пробег" novalidate></form>
   <form class="sheet esheet glass strong" aria-labelledby="expttl" novalidate></form>
+  <form class="sheet asheet glass strong" aria-labelledby="aurttl" novalidate></form>
   <div class="nc azs" role="dialog" aria-label="Каталог АЗС" aria-hidden="true"></div>`;
 
 // Преломление стекла через SVG-фильтр работает только в Chrome; в Safari остаётся обычное размытие.
@@ -188,12 +190,50 @@ const mileage = initMileage(app, (c) => {
 });
 view.addEventListener('click', (e) => {
   if (e.target.closest('[data-act="vin"]')) addCar.open();
+  const aa = e.target.closest('[data-act^="aurum-"]')?.dataset.act;
+  if (aa) aurumAct(aa);
   const ex = e.target.closest('[data-exp]');
   if (ex) expSheet.open(ex.dataset.exp);
 });
 view.addEventListener('keydown', (e) => {
-  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-exp]')) { e.preventDefault(); e.target.click(); }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-exp], .aurum-banner')) { e.preventDefault(); e.target.click(); }
+  if (e.key === 'Enter' && e.target.id === 'aurumCode') aurumAct('aurum-link');
 });
+view.addEventListener('input', (e) => {
+  if (e.target.id !== 'aurumCode') return;
+  // XXXX-XXXX: буквы и цифры, дефис ставим сами
+  const v = e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 8);
+  e.target.value = v.length > 4 ? `${v.slice(0, 4)}-${v.slice(4)}` : v;
+});
+
+/* Aurum: подключение кодом и заправки этого месяца */
+const aurumSheet = initAurumSheet(app, { onChange: () => { renderAurum(); refreshHome(); }, island });
+function renderAurum() {
+  const s = view.querySelector('.scr:not(.out)');
+  const card = s?.querySelector('.aurum-card');
+  if (card) card.innerHTML = aurumCardHTML();
+  const slot = s?.querySelector('.aurum-slot');
+  if (slot) slot.innerHTML = aurumBannerHTML();
+}
+async function refreshAurum() {
+  await loadAurum();
+  renderAurum();
+}
+async function aurumAct(act) {
+  if (act === 'aurum-open') return aurumSheet.open();
+  if (act === 'aurum-link') {
+    const v = view.querySelector('#aurumCode')?.value || '';
+    if (v.replace(/-/g, '').length !== 8) { aurum.err = 'Введите 8 символов кода из Aurum'; return renderAurum(); }
+    aurum.busy = true; renderAurum();
+    const ok = await linkAurum(v);
+    renderAurum();
+    if (ok) island('Aurum', 'Подключён, заправки появятся на «Общем»', true);
+  }
+  if (act === 'aurum-unlink') {
+    try { await unlinkAurum(); island('Aurum', 'Отключён', true); } catch { island('Aurum', 'Не получилось, проверьте интернет'); }
+    renderAurum();
+  }
+}
 /* записанную трату можно открыть и удалить */
 const expSheet = initExpenseSheet(app, (item) => {
   island(esc(CATEGORIES[item.cat].name), `Трата −${uah(item.amount)} удалена`, true);
@@ -215,6 +255,7 @@ function refreshHome() {
 async function runSync(announce) {
   const changed = await startSync(store);
   store.cloud = Boolean(sync.account);
+  if (sync.account) refreshAurum();
   if (changed) {
     applyCar();
     applyTheme();

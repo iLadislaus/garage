@@ -21,31 +21,31 @@ export function checkExpense(e) {
   return null;
 }
 
-export function expenseStmt(db, e) {
+export function expenseStmt(db, g, e) {
   return db
     .prepare(
-      `INSERT INTO expenses (id, car_id, cat, amount, at, note, details, updated_at, deleted)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, strftime('%Y-%m-%dT%H:%M:%fZ','now'), 0)
-       ON CONFLICT(id) DO UPDATE SET car_id = ?2, cat = ?3, amount = ?4, at = ?5, note = ?6, details = ?7,
+      `INSERT INTO expenses (id, car_id, cat, amount, at, note, details, garage_id, updated_at, deleted)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, strftime('%Y-%m-%dT%H:%M:%fZ','now'), 0)
+       ON CONFLICT(garage_id, id) DO UPDATE SET car_id = ?2, cat = ?3, amount = ?4, at = ?5, note = ?6, details = ?7,
          updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), deleted = 0`
     )
-    .bind(e.id, e.carId, e.cat, Math.round(e.amount), e.at, String(e.note || '').slice(0, 500), JSON.stringify(e.details || {}));
+    .bind(e.id, e.carId, e.cat, Math.round(e.amount), e.at, String(e.note || '').slice(0, 500), JSON.stringify(e.details || {}), g);
 }
 
-export function carStmt(db, c) {
+export function carStmt(db, g, c) {
   return db
     .prepare(
-      `INSERT INTO cars (id, data, updated_at, deleted) VALUES (?1, ?2, strftime('%Y-%m-%dT%H:%M:%fZ','now'), 0)
-       ON CONFLICT(id) DO UPDATE SET data = ?2, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), deleted = 0`
+      `INSERT INTO cars (id, data, garage_id, updated_at, deleted) VALUES (?1, ?2, ?3, strftime('%Y-%m-%dT%H:%M:%fZ','now'), 0)
+       ON CONFLICT(garage_id, id) DO UPDATE SET data = ?2, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), deleted = 0`
     )
-    .bind(c.id, JSON.stringify(c));
+    .bind(c.id, JSON.stringify(c), g);
 }
 
-export function prefsStmt(db, p) {
+export function prefsStmt(db, g, p) {
   return db
     .prepare(
-      `INSERT INTO prefs (id, data, updated_at) VALUES (1, ?1, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-       ON CONFLICT(id) DO UPDATE SET data = ?1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`
+      `INSERT INTO prefs (garage_id, data, updated_at) VALUES (?2, ?1, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+       ON CONFLICT(garage_id) DO UPDATE SET data = ?1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`
     )
-    .bind(JSON.stringify(p));
+    .bind(JSON.stringify(p), g);
 }

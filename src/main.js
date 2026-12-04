@@ -9,8 +9,7 @@ import { garage, mountGarage } from './screens/garage.js';
 import { stats, mountStats } from './screens/stats.js';
 import { me, mountMe } from './screens/me.js';
 import { initSheets } from './ui/sheet.js';
-import { initToken } from './sheets/token.js';
-import { sync, start as startSync } from './data/sync.js';
+import { sync, start as startSync, createInvite, acceptInvite, logout } from './data/sync.js';
 import { syncHTML } from './screens/me.js';
 import { fmt } from './ui/format.js';
 import { CATEGORIES } from './data/categories.js';
@@ -34,7 +33,6 @@ app.innerHTML = `<div class="wall" aria-hidden="true"><i class="o1"></i><i class
   <form class="sheet xsheet glass strong" aria-labelledby="addttl" novalidate></form>
   <form class="sheet vsheet glass strong" aria-labelledby="vinttl" novalidate></form>
   <form class="sheet ksheet glass strong" aria-label="Пробег" novalidate></form>
-  <form class="sheet tsheet glass strong" aria-label="Код доступа" novalidate></form>
   <div class="nc azs" role="dialog" aria-label="Каталог АЗС" aria-hidden="true"></div>`;
 
 // Преломление стекла через SVG-фильтр работает только в Chrome; в Safari остаётся обычное размытие.
@@ -108,7 +106,7 @@ function show(i, { hop = true } = {}) {
   tab = i;
   mount(s);
   if (i === 2) mountStats(s);
-  if (i === 3) mountMe(s, { app, applyTheme, island, rerender: () => show(3, { hop: false }), openToken: () => token.open(), syncNow: () => runSync(true) });
+  if (i === 3) mountMe(s, { app, applyTheme, island, rerender: () => show(3, { hop: false }), syncNow: () => runSync(true), invite: shareInvite, join: joinGarage, dropInvite: () => { setInvite(''); show(3, { hop: false }); }, logout: doLogout });
   if (i === 1) mountGarage(s, { onCarChange: applyCar, onKm: (id) => mileage.open(id) });
   $$('.tabbar button').forEach((b, j) => {
     b.classList.toggle('on', j === i);
@@ -189,9 +187,10 @@ view.addEventListener('click', (e) => {
   if (e.target.closest('[data-act="vin"]')) addCar.open();
 });
 
-/* облако: код доступа и синхронизация */
+/* аккаунт Google, общий гараж и синхронизация */
 async function runSync(announce) {
   const changed = await startSync(store);
+  store.cloud = Boolean(sync.account);
   if (changed) {
     applyCar();
     applyTheme();
@@ -199,15 +198,58 @@ async function runSync(announce) {
   }
   if (announce) {
     if (sync.status === 'ok') island('Облако', 'Данные синхронизированы', true);
-    else if (sync.status === 'unauthorized') island('Облако', 'Неверный код доступа');
+    else if (sync.status === 'unauthorized') island('Облако', 'Вход истёк, войдите снова');
     else if (sync.status !== 'off') island('Облако', 'Пока не получилось, данные на телефоне');
   }
 }
-const token = initToken(app, (on) => {
-  store.cloud = on;
-  if (on) runSync(true);
-  else show(tab, { hop: false });
-});
+
+function setInvite(code) {
+  try { code ? localStorage.setItem('garage:invite', code) : localStorage.removeItem('garage:invite'); } catch {}
+}
+
+async function shareInvite() {
+  try {
+    const { url } = await createInvite();
+    const text = 'Присоединяйся к нашему гаражу: машины и траты будут общими.';
+    if (navigator.share) {
+      await navigator.share({ title: 'Гараж', text, url }).catch(() => {});
+    } else {
+      await navigator.clipboard.writeText(url);
+      island('Приглашение', 'Ссылка скопирована, действует 7 дней', true);
+    }
+  } catch {
+    island('Приглашение', 'Не получилось, проверьте интернет');
+  }
+}
+
+async function joinGarage() {
+  try {
+    await acceptInvite(localStorage.getItem('garage:invite'));
+    setInvite('');
+    await runSync(false);
+    island('Общий гараж', 'Теперь у вас общие машины и траты', true);
+  } catch (e) {
+    if (e.error === 'invite_invalid') setInvite('');
+    island('Приглашение', e.error === 'invite_invalid' ? 'Ссылка устарела, попросите новую' : 'Не получилось, проверьте интернет');
+  }
+  show(3, { hop: false });
+}
+
+async function doLogout() {
+  await logout();
+  store.cloud = false;
+  show(3, { hop: false });
+  island('Google', 'Вы вышли, данные остались на телефоне', true);
+}
+
+/* ссылка-приглашение ?invite=… и результат входа #3?login=… */
+const params = new URLSearchParams(location.search);
+if (/^[0-9a-f]{24}$/.test(params.get('invite') || '')) setInvite(params.get('invite'));
+if (params.has('invite')) history.replaceState(null, '', location.pathname + location.hash);
+const [hashTab, hashQuery] = location.hash.slice(1).split('?');
+const login = new URLSearchParams(hashQuery || '').get('login');
+if (login === 'ok') setInvite(''); // приглашение принято на сервере при входе
+const LOGIN_ERR = { not_configured: 'Вход через Google ещё не настроен', state: 'Вход прервался, попробуйте ещё раз' };
 sync.onChange(() => {
   const c = view.querySelector('.scr:not(.out) .sync-card');
   if (c) c.innerHTML = syncHTML();
@@ -227,9 +269,12 @@ initAddSheet(app, (item) => {
 
 applyTheme();
 applyCar();
-show(Math.min(3, Math.max(0, +location.hash.slice(1) || 0)), { hop: false });
+show(params.get('invite') ? 3 : Math.min(3, Math.max(0, +hashTab || 0)), { hop: false });
 addEventListener('resize', () => lensTo(tab, false));
-runSync(false);
+runSync(false).then(() => {
+  if (login === 'ok' && sync.account) island(esc(sync.account.name || 'Google'), 'Вы вошли, данные синхронизированы', true);
+  else if (login && login !== 'ok') island('Google', LOGIN_ERR[login] || 'Не получилось войти');
+});
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});

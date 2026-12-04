@@ -1,5 +1,5 @@
 // Хранилище. Данные всегда лежат в localStorage этого устройства;
-// если введён код доступа, они синхронизируются с базой D1 «garage» через /api (см. sync.js).
+// после входа через Google они синхронизируются с базой D1 «garage» через /api (см. sync.js).
 // Без облака показываем демо-историю трат, с облаком только настоящие траты.
 import { demo } from './demo.js';
 import { DEFAULT_MY_STATIONS } from './stations.js';
@@ -25,8 +25,8 @@ export const store = {
   data: demo,
   prefs: { carId: 'sonata', theme: 'auto', myStations: DEFAULT_MY_STATIONS, washCustom: [], ...load(PREFS, {}) },
   cars,
-  // С кодом доступа показываем только настоящие траты, даже если сеть пока недоступна.
-  cloud: Boolean(sync.token),
+  // После входа показываем только настоящие траты, даже если сеть пока недоступна.
+  cloud: Boolean(sync.account),
   car() {
     return cars.find((c) => c.id === this.prefs.carId) || cars[0];
   },

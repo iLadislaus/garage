@@ -10,6 +10,7 @@ export const I = {
   repair: '<path d="M14 6l4 4-9.5 9.5a2.1 2.1 0 0 1-3-3z"/><path d="M13 5l2-2 6 6-2 2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/>',
 };
 
 export const ic = (k, bg) => `<span class="ico" style="background:${bg}"><svg viewBox="0 0 24 24">${I[k]}</svg></span>`;

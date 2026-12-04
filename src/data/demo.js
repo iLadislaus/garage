@@ -1,3 +1,5 @@
+import { planFor } from './plan.js';
+
 // Демо-данные для первого шага. Заменим на данные из D1, когда подключим базу.
 // Машина владельца: Hyundai Sonata DN8, 2020, 2.5 AT, графит.
 // Пробег, номер и VIN примерные, двигатель и регламент подтвердим по VIN.
@@ -13,15 +15,7 @@ export const demo = {
       plate: 'АА 7777 МР', vin: 'KMHL341CBLA123456',
       km: 87340, kmPerDay: 110,
       palette: ['#4f7cff', '#2fd2c4', '#b48cff'],
-      nextService: { name: 'ТО-90', atKm: 90000, intervalKm: 15000 },
-      plan: [
-        { name: 'Масло и масляный фильтр', every: 10000, done: 80000, unit: 'км' },
-        { name: 'Воздушный фильтр', every: 30000, done: 70000, unit: 'км' },
-        { name: 'Свечи зажигания', every: 90000, done: 0, unit: 'км' },
-        { name: 'Салонный фильтр', every: 15000, done: 80000, unit: 'км' },
-        { name: 'Тормозная жидкость', every: 40000, done: 60000, unit: 'км' },
-        { name: 'Колодки передние', every: 30000, done: 64740, unit: 'км' },
-      ],
+      serviceEvery: 15000,
     },
   ],
   expenses: [
@@ -33,3 +27,9 @@ export const demo = {
   // Траты по месяцам, последние 6 (для спарклайна).
   monthly: [6200, 9800, 4100, 13600, 5400, 7950],
 };
+
+for (const c of demo.cars) {
+  const p = planFor(c);
+  c.plan = p.items;
+  c.planSrc = p.src;
+}

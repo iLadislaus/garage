@@ -4,6 +4,7 @@ import { CATEGORIES } from '../data/categories.js';
 import { badge, FUELS, WASH, TIRE_TYPES } from '../data/stations.js';
 import { ic } from '../ui/icons.js';
 import { fmt, esc } from '../ui/format.js';
+import { openSheet, closeSheet, isOpen as sheetOpen } from '../ui/sheet.js';
 
 const CAT_KEYS = Object.keys(CATEGORIES);
 const SEASONS = ['Лето → зима', 'Зима → лето'];
@@ -130,9 +131,9 @@ function detailsFor() {
  * @param {(e: object) => void} onSaved
  */
 export function initAddSheet(app, onSaved) {
-  const sheet = app.querySelector('.sheet');
+  const sheet = app.querySelector('.xsheet');
   const fab = app.querySelector('.fab');
-  const isOpen = () => app.classList.contains('addopen');
+  const isOpen = () => sheetOpen(sheet);
 
   const renderAmount = () => {
     const av = sheet.querySelector('.av');
@@ -149,17 +150,17 @@ export function initAddSheet(app, onSaved) {
     sheet.innerHTML = sheetHTML();
     app.classList.add('addopen');
     fab.setAttribute('aria-label', 'Закрыть');
-    sheet.setAttribute('aria-hidden', 'false');
+    openSheet(sheet);
   }
   function close() {
+    closeSheet(sheet);
+  }
+  sheet.addEventListener('sheetclose', () => {
     app.classList.remove('addopen');
     fab.setAttribute('aria-label', 'Добавить трату');
-    sheet.setAttribute('aria-hidden', 'true');
-    document.activeElement?.blur?.();
-  }
+  });
 
   fab.addEventListener('click', () => (isOpen() ? close() : open()));
-  app.querySelector('.scrim').addEventListener('click', close);
 
   const key = (k) => {
     if (k === '⌫') S.amt = S.amt.slice(0, -1);
@@ -221,10 +222,9 @@ export function initAddSheet(app, onSaved) {
     }
   });
 
-  // Клавиатура компьютера: цифры, Backspace, Esc.
+  // Клавиатура компьютера: цифры и Backspace (Esc закрывает любой лист).
   addEventListener('keydown', (e) => {
     if (!isOpen()) return;
-    if (e.key === 'Escape') return close();
     if (e.target.matches?.('input')) return;
     if (/^\d$/.test(e.key)) key(e.key);
     else if (e.key === 'Backspace') key('⌫');

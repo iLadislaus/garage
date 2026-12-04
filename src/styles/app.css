@@ -153,8 +153,8 @@ body {
 .sheet { position: absolute; z-index: 51; left: 8px; right: 8px; bottom: max(8px, var(--sab)); max-height: calc(100% - var(--sat) - 20px); overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; border-radius: 40px; padding: 10px 20px 20px; transform: translateY(calc(100% + 30px)) scale(.9); transform-origin: 85% 100%; opacity: .4; pointer-events: none; transition: transform .6s cubic-bezier(.25,1.15,.4,1), opacity .3s; box-shadow: inset 0 1px 0 var(--hi), inset 0 0 0 .5px var(--edge), 0 -12px 40px -16px var(--sh); }
 .sheet::-webkit-scrollbar { display: none; }
 .sheet::before, .sheet::after { display: none; }
-.addopen .scrim { opacity: 1; pointer-events: auto; }
-.addopen .sheet { transform: none; opacity: 1; pointer-events: auto; }
+.modal .scrim { opacity: 1; pointer-events: auto; }
+.sheet.open { transform: none; opacity: 1; pointer-events: auto; }
 .fab svg { transition: transform .45s cubic-bezier(.3,1.5,.5,1); }
 .addopen .fab svg { transform: rotate(135deg); }
 .grab { width: 38px; height: 5px; border-radius: 5px; background: var(--fill); margin: 0 auto 10px; }
@@ -198,3 +198,60 @@ body {
 .azadd .btn { flex: none; background: var(--gls); }
 .isvg.ok { background: #30d158; }
 .isvg .drawn { animation-delay: .35s; animation-duration: .5s; }
+
+/* гараж */
+.car-rail { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -18px; padding: 4px 18px 8px; scrollbar-width: none; }
+.car-rail::-webkit-scrollbar { display: none; }
+.cc { flex: 0 0 86%; scroll-snap-align: center; padding: 16px 18px 18px; overflow: hidden; }
+.car-rail .cc:only-child { flex-basis: 100%; }
+.cc .car { width: 100%; display: block; margin: 12px 0 8px; transition: transform .2s linear; }
+.cc h2 { margin: 0; font-size: clamp(18px, 5.4vw, 22px); line-height: 1.15; letter-spacing: -.03em; }
+.cc .row { flex-wrap: wrap; row-gap: 8px; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.vin { font: 600 12.5px/1.3 ui-monospace, Menlo, monospace; letter-spacing: .06em; color: var(--mut); overflow-wrap: anywhere; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; padding: 6px 10px; border-radius: 999px; white-space: nowrap; }
+.kmb { border: 0; background: none; padding: 0; color: var(--ink); font-family: inherit; text-align: left; cursor: pointer; }
+.kmb b { font-size: 20px; letter-spacing: -.03em; }
+.kmb .lbl i { font-style: normal; color: var(--ac); font-weight: 600; }
+.dots { display: flex; justify-content: center; gap: 6px; margin: 6px 0 4px; }
+.dots i { width: 7px; height: 7px; border-radius: 7px; background: var(--fill); transition: width .35s cubic-bezier(.3,1.4,.5,1), background .3s; }
+.dots i.on { width: 22px; background: var(--ink); }
+.addvin { width: 100%; justify-content: center; padding: 15px; border-radius: 22px; font-size: 16px; }
+.addvin svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.srcl { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--mut); margin-bottom: 12px; padding-bottom: 12px; border-bottom: .5px solid var(--sep); }
+.srcl b { color: var(--ink); font-size: 14px; display: block; }
+.tl { position: relative; padding-left: 24px; }
+.tl::before { content: ""; position: absolute; left: 7px; top: 14px; bottom: 14px; width: 2px; border-radius: 2px; background: var(--sep); }
+.tl .it { grid-template-columns: 1fr auto; position: relative; border: 0; cursor: pointer; }
+.tl .it::before { content: ""; position: absolute; left: -23px; top: 15px; width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 25%, transparent); }
+.tl .it b { font-size: 15px; }
+.tl .done { grid-column: 1 / -1; display: none; margin-top: 4px; }
+.tl .it.open .done { display: block; }
+.grp { font-size: 13px; font-weight: 700; color: var(--mut); margin: 14px 0 0; }
+.tl .grp:first-child { margin-top: 0; }
+.mini-btn { border: 0; border-radius: 999px; padding: 8px 14px; background: var(--ac); color: #fff; font-family: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
+
+/* VIN */
+.vinbox { margin: 14px 0 4px; padding: 14px 16px; border-radius: 20px; background: var(--fill); display: flex; align-items: center; gap: 10px; transition: box-shadow .25s; }
+.vinbox:focus-within { box-shadow: 0 0 0 2px var(--ac); }
+.vinbox input { all: unset; box-sizing: border-box; flex: 1; min-width: 0; font: 700 18px ui-monospace, Menlo, monospace; letter-spacing: .05em; text-transform: uppercase; color: var(--ink); -webkit-user-select: text; user-select: text; }
+.vinbox input::placeholder { color: var(--mut); opacity: .5; }
+.ticks { display: grid; grid-template-columns: repeat(17, 1fr); gap: 3px; margin: 8px 4px; }
+.ticks i { height: 4px; border-radius: 2px; background: var(--fill); transition: background .2s, transform .3s cubic-bezier(.3,1.6,.5,1); }
+.ticks i.on { background: var(--ac); transform: scaleY(1.5); }
+.ticks.full i { background: var(--ok); }
+.shake { animation: shake .35s; }
+@keyframes shake { 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
+.vhint.err { color: var(--bad); }
+.link { border: 0; background: none; color: var(--ac); font-family: inherit; font-weight: 600; font-size: 14px; cursor: pointer; padding: 0; white-space: nowrap; flex: none; }
+.steps { display: grid; gap: 10px; margin: 14px 0 4px; }
+.steps > div { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: center; opacity: .3; transition: opacity .35s; font-size: 15px; }
+.steps > div.ok { opacity: 1; }
+.steps .ck { width: 28px; height: 28px; border-radius: 50%; background: var(--fill); display: grid; place-items: center; color: #fff; font-size: 14px; font-weight: 800; transition: background .3s, transform .4s cubic-bezier(.3,1.8,.5,1); }
+.steps .ok .ck { background: var(--ok); transform: scale(1.08); }
+.steps .warn .ck { background: var(--warn); }
+.steps small { display: block; color: var(--mut); font-size: 13px; }
+.vres .car { width: 100%; display: block; margin: 6px 0; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.fields .wide { grid-column: 1 / -1; }
+.ksheet .big-in { all: unset; box-sizing: border-box; display: block; width: 100%; text-align: center; font-size: 44px; font-weight: 800; letter-spacing: -.04em; padding: 10px; border-radius: 20px; background: var(--fill); color: var(--ink); -webkit-user-select: text; user-select: text; margin: 14px 0 6px; }

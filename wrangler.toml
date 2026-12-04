@@ -10,7 +10,9 @@ database_name = "garage"
 database_id = "cabf30ee-f5f0-40cd-a24f-f80be85b0dd7"
 migrations_dir = "migrations"
 
-# Вход через Google: переменная GOOGLE_CLIENT_ID (Client ID из Google Cloud → Credentials,
-# тип «Web application», Authorized redirect URI: https://<домен>/api/auth/google).
-# Задаётся в Cloudflare: Pages → garage → Settings → Variables and Secrets.
+# Вход через Google: Client ID проекта Google Cloud «Garage» (garage-516711), клиент «Garage web»,
+# Authorized redirect URI: https://garage-3km.pages.dev/api/auth/google. Это не секрет.
+[vars]
+GOOGLE_CLIENT_ID = "282358147632-drk2u4k117bl6860mviscr6btmqb77u7.apps.googleusercontent.com"
+
 # Для локальной проверки: .dev.vars с DEV_LOGIN=1 (вход без Google, только на localhost).

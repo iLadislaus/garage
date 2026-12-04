@@ -11,6 +11,7 @@ import { me, mountMe } from './screens/me.js';
 import { initSheets } from './ui/sheet.js';
 import { sync, start as startSync, createInvite, acceptInvite, logout } from './data/sync.js';
 import { syncHTML } from './screens/me.js';
+import { needsOnboarding, openOnboarding } from './screens/onboarding.js';
 import { fmt } from './ui/format.js';
 import { CATEGORIES } from './data/categories.js';
 import { uah, esc } from './ui/format.js';
@@ -276,6 +277,10 @@ applyCar();
 show(params.get('invite') ? 3 : Math.min(3, Math.max(0, +hashTab || 0)), { hop: false });
 addEventListener('resize', () => lensTo(tab, false));
 runSync(false).then(() => {
+  // Экран знакомства: один раз на аккаунт, сразу после первого входа.
+  if (needsOnboarding()) {
+    return openOnboarding(app, { onDone: () => { applyCar(); applyTheme(); show(0, { hop: false }); } });
+  }
   if (login === 'ok' && sync.account) island(esc(sync.account.name || 'Google'), 'Вы вошли, данные синхронизированы', true);
   else if (login && login !== 'ok') island('Google', LOGIN_ERR[login] || 'Не получилось войти');
 });

@@ -30,7 +30,9 @@ export function carImage(car, cls = '') {
   if (src) {
     // Если IMAGIN не ответил, показываем свою картинку, а без неё прячем.
     const fb = car.image && src !== car.image ? `this.onerror=null;this.src='${car.image}'` : 'this.hidden=true';
-    return `<img class="car ${cls}" src="${esc(src)}" alt="${alt}" draggable="false" decoding="async" onerror="${esc(fb)}">`;
+    // imgFilter: перекраска своей картинки под цвет машины (CSS filter).
+    const st = car.imgFilter && src === car.image ? ` style="filter:${esc(car.imgFilter)}"` : '';
+    return `<img class="car ${cls}" src="${esc(src)}" alt="${alt}" draggable="false" decoding="async"${st} onerror="${esc(fb)}">`;
   }
   return carSvg(car.color || '#8e9299', cls);
 }

@@ -118,6 +118,9 @@ export async function start(store) {
   }
 }
 
+/** Своё имя и отметка «знакомство пройдено». */
+export const saveMe = (patch) => api('POST', '/me', patch);
+
 /** Ссылка-приглашение в свой гараж. */
 export const createInvite = () => api('POST', '/invites', { base: APP_URL });
 /** Принять приглашение (уже вошли). */

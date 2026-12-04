@@ -7,13 +7,13 @@ import { initAddSheet } from './sheets/addExpense.js';
 import { initAddCar, initMileage } from './sheets/addCar.js';
 import { garage, mountGarage } from './screens/garage.js';
 import { stats, mountStats } from './screens/stats.js';
+import { me, mountMe } from './screens/me.js';
 import { initSheets } from './ui/sheet.js';
 import { fmt } from './ui/format.js';
 import { CATEGORIES } from './data/categories.js';
 import { uah, esc } from './ui/format.js';
-import { placeholder } from './screens/placeholder.js';
 
-const SCREENS = [home, garage, stats, placeholder('Я')];
+const SCREENS = [home, garage, stats, me];
 const app = document.getElementById('app');
 const $ = (s) => app.querySelector(s);
 const $$ = (s) => [...app.querySelectorAll(s)];
@@ -30,7 +30,8 @@ app.innerHTML = `<div class="wall" aria-hidden="true"><i class="o1"></i><i class
   <div class="scrim"></div>
   <form class="sheet xsheet glass strong" aria-labelledby="addttl" novalidate></form>
   <form class="sheet vsheet glass strong" aria-labelledby="vinttl" novalidate></form>
-  <form class="sheet ksheet glass strong" aria-label="Пробег" novalidate></form>`;
+  <form class="sheet ksheet glass strong" aria-label="Пробег" novalidate></form>
+  <div class="nc azs" role="dialog" aria-label="Каталог АЗС" aria-hidden="true"></div>`;
 
 // Преломление стекла через SVG-фильтр работает только в Chrome; в Safari остаётся обычное размытие.
 if (/Chrome\//.test(navigator.userAgent)) app.classList.add('refract');
@@ -103,6 +104,7 @@ function show(i, { hop = true } = {}) {
   tab = i;
   mount(s);
   if (i === 2) mountStats(s);
+  if (i === 3) mountMe(s, { app, applyTheme, island, rerender: () => show(3, { hop: false }) });
   if (i === 1) mountGarage(s, { onCarChange: applyCar, onKm: (id) => mileage.open(id) });
   $$('.tabbar button').forEach((b, j) => {
     b.classList.toggle('on', j === i);

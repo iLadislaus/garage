@@ -11,7 +11,7 @@ const when = (iso) => new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric'
  * @param {HTMLElement} app
  * @param {(e: object) => void} onDeleted
  */
-export function initExpenseSheet(app, onDeleted) {
+export function initExpenseSheet(app, onDeleted, onEdit) {
   const el = app.querySelector('.esheet');
   let id = null;
 
@@ -25,6 +25,8 @@ export function initExpenseSheet(app, onDeleted) {
       <div class="ehd">${ic(k.icon, k.color)}<div><b id="expttl">${k.name}</b><span class="lbl">${esc(when(e.at))}${car ? ` · ${esc(`${car.make} ${car.model}`)}` : ''}${e.details?.km ? ` · ${fmt(e.details.km)} км` : ''}</span></div></div>
       <div class="amtv">−${fmt(e.amount)}<span class="cur">₴</span></div>
       ${e.note ? `<div class="det"><span class="lbl">Подробности</span><div class="enote">${esc(e.note)}</div></div>` : ''}
+      ${e.cat === 'service' && e.details?.works?.length && !(e.details?.km > 0) ? `<div class="enokm"><b>Не указан пробег</b><span class="lbl">Без него регламент не знает, когда сделаны эти работы. Нажмите «Изменить» и впишите пробег в тот день.</span></div>` : ''}
+      <button class="save" type="button" data-act="edit">Изменить</button>
       <button class="save del" type="submit">Удалить трату</button>
       <button type="button" class="link ecancel" data-act="close">Отмена</button>`;
     openSheet(el);
@@ -32,6 +34,12 @@ export function initExpenseSheet(app, onDeleted) {
 
   el.addEventListener('click', (e) => {
     if (e.target.closest('[data-act="close"]')) closeSheet(el);
+    if (e.target.closest('[data-act="edit"]')) {
+      const exp = store.expenses().find((x) => x.id === id);
+      closeSheet(el);
+      // Лист правки открываем, когда этот уехал.
+      if (exp) setTimeout(() => onEdit(exp), 300);
+    }
   });
   el.addEventListener('submit', (e) => {
     e.preventDefault();

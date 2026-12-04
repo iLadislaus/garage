@@ -26,6 +26,9 @@ const fresh = () => ({
   comment: '',
   date: '', // '' = сегодня, иначе YYYY-MM-DD
   km: 0, // пробег на момент траты; при открытии подставляется последний
+  kmTouched: false, // пробег введён руками (иначе для прошлой даты подсказку стираем)
+  editId: null, // правим уже записанную трату
+  at: '', // время записанной траты (при правке, если день не меняли)
 });
 let S = fresh();
 
@@ -36,7 +39,8 @@ const multi = (grp, arr, set) =>
 const input = (key, ph, val) => `<input data-in="${key}" value="${esc(val)}" placeholder="${esc(ph)}" aria-label="${esc(ph)}" autocomplete="off">`;
 
 const washList = () => [...WASH, ...store.prefs.washCustom];
-const planWorks = () => store.car().plan.map((p) => p.name);
+const editCar = () => (S.editId && store.cars.find((c) => c.id === S.carId)) || store.car();
+const planWorks = () => (editCar().plan || []).map((p) => p.name);
 const stationName = () => (S.station === OTHER ? S.stationOther.trim() || OTHER : S.station);
 const amount = () => +S.amt || 0;
 const canSave = () => amount() > 0 && S.km > 0;
@@ -50,8 +54,11 @@ function nowLabel() {
   const [yy, mm, dd] = S.date.split('-').map(Number);
   return new Date(yy, mm - 1, dd).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', ...(yy !== d.getFullYear() ? { year: 'numeric' } : {}) });
 }
+const isPast = () => Boolean(S.date) && S.date < ymd(new Date());
 /** Когда была трата: выбранный день с текущим временем (чтобы порядок за день сохранялся). */
 function atISO() {
+  // Правка без смены дня: время траты не трогаем.
+  if (S.at && ymd(new Date(S.at)) === (S.date || ymd(new Date()))) return S.at;
   const now = new Date();
   if (!S.date) return now.toISOString();
   const [y, m, d] = S.date.split('-').map(Number);
@@ -94,20 +101,22 @@ function detHTML() {
   }
 }
 
+const kmHTML = () => kmFieldHTML(S.km, editCar().km || 0, '1', isPast());
+
 function sheetHTML() {
-  const c = store.car();
+  const c = editCar();
   return `<div class="grab"></div>
-  <div class="shd"><b id="addttl">Новая трата</b><span class="lbl">${esc(`${c.make} ${c.model}`)}${c.km ? ` · ${fmt(c.km)} км` : ''}</span></div>
+  <div class="shd"><b id="addttl">${S.editId ? 'Правка' : 'Новая трата'}</b><span class="lbl">${esc(`${c.make} ${c.model}`)}${c.km ? ` · ${fmt(c.km)} км` : ''}</span></div>
   <div class="cats" role="radiogroup" aria-label="Категория">${CAT_KEYS.map((k) => {
     const x = CATEGORIES[k];
     return `<button type="button" role="radio" aria-checked="${k === S.cat}" class="cat${k === S.cat ? ' on' : ''}" data-cat="${k}">${ic(x.icon, x.color)}${x.name}</button>`;
   }).join('')}</div>
   <div class="amtv" aria-live="polite"><span class="av">${fmt(amount())}</span><span class="cur">₴</span></div>
   <label class="when prs"><span class="lbl sub">${subLabel()}</span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><input type="date" data-date value="${S.date || ymd(new Date())}" max="${ymd(new Date())}" aria-label="Дата траты"></label>
-  ${kmFieldHTML(S.km, c.km || 0)}
+  <div class="kmw">${kmHTML()}</div>
   <div class="detw">${detHTML()}</div>
   <div class="keys">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', '⌫'].map((k) => `<button type="button" data-k="${k}" aria-label="${k === '⌫' ? 'Стереть' : k}">${k}</button>`).join('')}</div>
-  <button class="save" type="submit"${canSave() ? '' : ' disabled'}>Сохранить</button>`;
+  <button class="save" type="submit"${canSave() ? '' : ' disabled'}>${S.editId ? 'Сохранить изменения' : 'Сохранить'}</button>`;
 }
 
 function noteFor() {
@@ -142,6 +151,53 @@ function detailsFor() {
   }
 }
 
+/** Состояние листа из записанной траты (для правки). */
+function fromExpense(e) {
+  const d = e.details || {};
+  const st = { ...fresh(), cat: e.cat, amt: String(e.amount || ''), km: +d.km || 0, kmTouched: true, editId: e.id, carId: e.carId, at: e.at };
+  const day = ymd(new Date(e.at));
+  st.date = day === ymd(new Date()) ? '' : day;
+  const prev = S;
+  S = st; // planWorks/washList смотрят на машину траты
+  switch (e.cat) {
+    case 'fuel':
+      if (store.prefs.myStations.includes(d.station)) st.station = d.station;
+      else { st.station = OTHER; st.stationOther = d.station && d.station !== OTHER ? d.station : ''; }
+      st.fuel = FUELS.includes(d.fuel) ? FUELS.indexOf(d.fuel) : 1;
+      st.liters = +d.liters || 40;
+      break;
+    case 'service': {
+      const names = planWorks();
+      const old = { 'Ремень навесного оборудования': /^Ремень/ };
+      for (const w of d.works || []) {
+        const i = names.indexOf(w);
+        if (i >= 0) st.works.add(i);
+        else if (old[w]) names.forEach((n, j) => old[w].test(n) && st.works.add(j));
+      }
+      st.service = d.service || '';
+      break;
+    }
+    case 'repair': st.repairWhat = d.what || ''; st.repairWhere = WHERE.includes(d.where) ? WHERE.indexOf(d.where) : 1; break;
+    case 'tires':
+      if (d.type === 'buy') { st.tireType = 0; st.qty = d.qty === 2 ? 0 : 1; st.tireSize = d.size || ''; }
+      else { st.tireType = 1; st.season = Math.max(0, SEASONS.indexOf(d.season)); st.storage = d.storage ? 1 : 0; }
+      break;
+    case 'wash': {
+      const list = washList();
+      st.wash = new Set((d.services || []).map((x) => list.indexOf(x)).filter((i) => i >= 0));
+      st.washWhere = d.where || '';
+      break;
+    }
+    case 'insurance':
+      st.insType = INSURANCE.includes(d.policy) ? INSURANCE.indexOf(d.policy) : 0;
+      st.comment = (e.note || '').split(' · ').slice(1).join(' · ');
+      break;
+    default: st.comment = e.note || '';
+  }
+  S = prev;
+  return st;
+}
+
 /**
  * Подключает лист к оболочке.
  * @param {HTMLElement} app
@@ -163,8 +219,14 @@ export function initAddSheet(app, onSaved) {
     sheet.querySelector('.sub').textContent = subLabel();
   };
 
-  function open() {
-    S.km = store.car().km || 0;
+  function open(exp) {
+    if (exp) S = fromExpense(exp);
+    else {
+      if (S.editId) S = fresh();
+      S.km = store.car().km || 0;
+      S.kmTouched = false;
+      if (isPast()) S.km = 0;
+    }
     sheet.innerHTML = sheetHTML();
     app.classList.add('addopen');
     fab.setAttribute('aria-label', 'Закрыть');
@@ -174,6 +236,8 @@ export function initAddSheet(app, onSaved) {
     closeSheet(sheet);
   }
   sheet.addEventListener('sheetclose', () => {
+    // Правку не продолжаем при следующем «+».
+    if (S.editId) { const cat = S.cat; S = { ...fresh(), cat }; }
     app.classList.remove('addopen');
     fab.setAttribute('aria-label', 'Добавить трату');
   });
@@ -236,11 +300,16 @@ export function initAddSheet(app, onSaved) {
     const v = e.target.value, today = ymd(new Date());
     S.date = !v || v >= today ? '' : v;
     if (!v) e.target.value = today;
+    // Пробег по умолчанию нынешний; для прошлого дня он неверен, просим ввести тот, что был.
+    if (!S.kmTouched) S.km = isPast() ? 0 : editCar().km || 0;
+    sheet.querySelector('.kmw').innerHTML = kmHTML();
+    sheet.querySelector('.save').disabled = !canSave();
     sheet.querySelector('.sub').textContent = subLabel();
   });
   sheet.addEventListener('input', (e) => {
     if (e.target.dataset.km) {
-      S.km = onKmInput(e.target, sheet, store.car().km || 0);
+      S.km = onKmInput(e.target, sheet, editCar().km || 0, isPast());
+      S.kmTouched = true;
       sheet.querySelector('.save').disabled = !canSave();
       return;
     }
@@ -267,12 +336,15 @@ export function initAddSheet(app, onSaved) {
     e.preventDefault();
     const v = amount();
     if (!canSave()) return;
-    const item = store.addExpense({ cat: S.cat, amount: v, note: noteFor(), details: { ...detailsFor(), km: S.km }, at: atISO() });
+    const data = { cat: S.cat, amount: v, note: noteFor(), details: { ...detailsFor(), km: S.km }, at: atISO() };
+    const edited = Boolean(S.editId);
+    const item = edited ? store.updateExpense(S.editId, data) : store.addExpense(data);
+    if (!item) return close();
     store.noteKm(item.carId, S.km);
     close();
     const cat = S.cat;
-    S = { ...fresh(), cat, station: S.station, fuel: S.fuel };
-    setTimeout(() => onSaved(item), 420);
+    S = edited ? { ...fresh(), cat } : { ...fresh(), cat, station: S.station, fuel: S.fuel };
+    setTimeout(() => onSaved(item, edited), 420);
   });
 
   sheet.setAttribute('aria-hidden', 'true');

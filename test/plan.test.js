@@ -92,3 +92,27 @@ test('«проверено, в норме» откладывает пункт, �
   assert.equal(r2.checked, undefined);
   assert.equal(r2.left, 30000 - 198);
 });
+
+test('антифриз: до первой замены 120 000 км / 10 лет, после — 48 000 км или 2 года', async () => {
+  const { planFor, everyLabel } = await import('../src/data/plan.js');
+  const base = { id: 'sonata', make: 'Hyundai', model: 'Sonata', year: 2020, km: 79198 };
+  const af = planFor({ ...base, km: 0 }).items.find((p) => p.name === 'Антифриз');
+  assert.equal(everyLabel(af), 'первая замена через 120 000 км или 10 лет');
+  // Замена на 69 000 км (трата ТО): следующая на 117 000 км.
+  const [p] = planWithHistory({ ...base, plan: [af] }, [to('2025-12-24T17:04:14Z', 69000, ['Антифриз'])]);
+  assert.equal(p.last, 69000);
+  assert.equal(p.lastAt, '2025-12-24T17:04:14Z');
+  assert.equal(everyLabel(p), 'каждые 48 000 км или 2 года');
+  const r = progress({ ...base, km: 79198 }, { ...p, lastAt: new Date().toISOString() });
+  assert.equal(r.unit, 'км');
+  assert.equal(r.left, 117000 - 79198);
+  // Два года прошли раньше пробега: считаем по времени.
+  const old = new Date(Date.now() - 800 * 864e5).toISOString();
+  const r2 = progress({ ...base, km: 80000 }, { ...p, lastAt: old });
+  assert.equal(r2.unit, 'дн');
+  assert.ok(r2.q >= 1);
+  // Без замены 10 лет считаем от года выпуска.
+  const r3 = progress({ ...base, year: 2010, km: 50000 }, af);
+  assert.equal(r3.unit, 'дн');
+  assert.ok(r3.q >= 1);
+});

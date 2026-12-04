@@ -11,7 +11,7 @@ const MONTHS = ['январь', 'февраль', 'март', 'апрель', '�
 
 export function home() {
   const c = store.car();
-  const monthly = store.monthly();
+  const monthly = store.monthly(6).map((b) => b.sum);
   const ns = nextService(c);
   const left = ns.atKm - c.km;
   const late = left < 0;

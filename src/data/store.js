@@ -15,10 +15,6 @@ const save = (k, v) => {
 
 const own = load(OWN, []);
 const cars = load(CARS, null) || demo.cars;
-const sameMonth = (iso, now = new Date()) => {
-  const d = new Date(iso);
-  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
-};
 
 export const store = {
   data: demo,
@@ -47,11 +43,38 @@ export const store = {
   expenses() {
     return [...own, ...this.data.expenses];
   },
-  /** Траты по месяцам: демо + свои за текущий месяц. */
-  monthly() {
-    const m = [...this.data.monthly];
-    m[m.length - 1] += own.filter((e) => sameMonth(e.at)).reduce((a, e) => a + e.amount, 0);
-    return m;
+  /** Траты текущей машины по месяцам: последние n, от старого к новому. */
+  monthly(n = 6, carId = this.car().id) {
+    const now = new Date();
+    const out = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      out.push({ y: d.getFullYear(), m: d.getMonth(), sum: 0, byCat: {} });
+    }
+    for (const e of this.expenses()) {
+      if (e.carId !== carId) continue;
+      const d = new Date(e.at);
+      const b = out.find((x) => x.y === d.getFullYear() && x.m === d.getMonth());
+      if (!b) continue;
+      b.sum += e.amount;
+      b.byCat[e.cat] = (b.byCat[e.cat] || 0) + e.amount;
+    }
+    return out;
+  },
+  /** По годам: последние n лет. */
+  yearly(n = 6, carId = this.car().id) {
+    const now = new Date().getFullYear();
+    const out = Array.from({ length: n }, (_, i) => ({ y: now - n + 1 + i, sum: 0, byCat: {} }));
+    for (const e of this.expenses()) {
+      if (e.carId !== carId) continue;
+      const b = out.find((x) => x.y === new Date(e.at).getFullYear());
+      if (!b) continue;
+      b.sum += e.amount;
+      b.byCat[e.cat] = (b.byCat[e.cat] || 0) + e.amount;
+    }
+    // Годы до первой траты не показываем.
+    while (out.length > 2 && !out[0].sum) out.shift();
+    return out;
   },
   addExpense(e) {
     const item = { id: 'u' + Date.now().toString(36), carId: this.car().id, at: new Date().toISOString(), ...e };

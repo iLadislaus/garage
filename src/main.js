@@ -6,13 +6,14 @@ import { home, recentHTML } from './screens/home.js';
 import { initAddSheet } from './sheets/addExpense.js';
 import { initAddCar, initMileage } from './sheets/addCar.js';
 import { garage, mountGarage } from './screens/garage.js';
+import { stats, mountStats } from './screens/stats.js';
 import { initSheets } from './ui/sheet.js';
 import { fmt } from './ui/format.js';
 import { CATEGORIES } from './data/categories.js';
 import { uah, esc } from './ui/format.js';
 import { placeholder } from './screens/placeholder.js';
 
-const SCREENS = [home, garage, placeholder('Аналитика'), placeholder('Я')];
+const SCREENS = [home, garage, stats, placeholder('Я')];
 const app = document.getElementById('app');
 const $ = (s) => app.querySelector(s);
 const $$ = (s) => [...app.querySelectorAll(s)];
@@ -101,6 +102,7 @@ function show(i, { hop = true } = {}) {
   view.appendChild(s);
   tab = i;
   mount(s);
+  if (i === 2) mountStats(s);
   if (i === 1) mountGarage(s, { onCarChange: applyCar, onKm: (id) => mileage.open(id) });
   $$('.tabbar button').forEach((b, j) => {
     b.classList.toggle('on', j === i);
@@ -188,7 +190,7 @@ initAddSheet(app, (item) => {
   if (tab !== 0) return show(0);
   const s = view.querySelector('.scr:not(.out)');
   const total = s.querySelector('.month-total');
-  if (total) roll(total, store.monthly().at(-1));
+  if (total) roll(total, store.monthly(1)[0].sum);
   const recent = s.querySelector('.recent');
   if (recent) recent.innerHTML = recentHTML();
 });

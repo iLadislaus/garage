@@ -3,9 +3,14 @@ name = "garage"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-11-01"
 
-# База D1 "garage" ещё не создана. Когда создадим, раскомментировать
-# и подставить database_id (базы familymemory и svet не трогаем).
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "garage"
-# database_id = "<id>"
+# База D1 «garage» (создана 2026-12-04). Схема: migrations/.
+[[d1_databases]]
+binding = "DB"
+database_name = "garage"
+database_id = "cabf30ee-f5f0-40cd-a24f-f80be85b0dd7"
+migrations_dir = "migrations"
+
+# Вход через Google: переменная GOOGLE_CLIENT_ID (Client ID из Google Cloud → Credentials,
+# тип «Web application», Authorized redirect URI: https://<домен>/api/auth/google).
+# Задаётся в Cloudflare: Pages → garage → Settings → Variables and Secrets.
+# Для локальной проверки: .dev.vars с DEV_LOGIN=1 (вход без Google, только на localhost).

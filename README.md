@@ -8,7 +8,8 @@
 
 - Фронтенд: Vite + чистый JS, без фреймворка. Экраны собираются из шаблонных строк, как в макете.
 - Хостинг: Cloudflare Pages, API в `functions/api` (Pages Functions).
-- База: Cloudflare D1 `garage` (ещё не создана, привязка закомментирована в `wrangler.toml`).
+- База: Cloudflare D1 `garage`, схема в `migrations/`.
+- Вход: Google (OpenID Connect), сессия в HttpOnly cookie. У каждого пользователя свой гараж; по ссылке-приглашению можно вести один гараж вдвоём.
 - Push: Web Push для iOS 16.4+ (следующие шаги).
 
 ## Запуск
@@ -19,6 +20,16 @@ npm run dev          # http://localhost:5173
 npm run build        # сборка в dist/
 npm run pages:dev    # сборка + локальный Cloudflare Pages с API
 ```
+
+Локально с базой: `npx wrangler d1 migrations apply garage --local`, затем `.dev.vars` с `DEV_LOGIN=1`
+(вход без Google через `POST /api/auth/dev`, работает только на localhost).
+
+## Публикация (Cloudflare Pages)
+
+1. Google Cloud → APIs & Services → Credentials → Create OAuth client ID, тип «Web application».
+   Authorized redirect URI: `https://<домен>/api/auth/google`.
+2. Cloudflare → Pages → подключить репозиторий: build `npm run build`, output `dist`.
+3. Pages → Settings → Bindings: D1 `garage` как `DB`. Variables: `GOOGLE_CLIENT_ID`.
 
 ## Картинки машин
 
@@ -43,11 +54,18 @@ src/
   data/plan.js       шаблоны регламента ТО и расчёт остатка
   data/vin.js        проверка и расшифровка VIN (локально + NHTSA)
   data/stations.js   мои АЗС, топливо, услуги мойки
-  data/demo.js       демо-данные (заменим на D1)
-  data/store.js      выбранная машина и тема (localStorage)
+  data/demo.js       демо-данные (пока не вошли)
+  data/store.js      данные на устройстве (localStorage)
+  data/sync.js       синхронизация с API, вход, приглашения
   data/categories.js категории трат
   cars/carImage.js   картинки машин
 functions/api/health.js     GET /api/health
+functions/api/auth/         вход через Google, выход
+functions/api/me.js         кто вошёл и кто в гараже
+functions/api/invites/      ссылка-приглашение в гараж
+functions/api/data.js       все данные гаража; cars/, expenses/, prefs.js — изменения
+server/                     проверка токена Google, сессии, запросы к D1
+migrations/                 схема D1
 functions/api/vin/[vin].js  GET /api/vin/:vin (NHTSA vPIC)
 public/              иконки, manifest, service worker
 ```
@@ -56,7 +74,7 @@ public/              иконки, manifest, service worker
 
 - [x] 1. Каркас PWA и экран «Общее»
 - [x] 2. Добавление трат (лист с категориями, АЗС, мойка, шиномонтаж), пока в памяти телефона
-- [ ] 3. База D1 и API
+- [x] 3. База D1 и API, вход через Google, общий гараж по приглашению
 - [x] 4. Гараж: машины, VIN вручную, пробег, регламент (сканер VIN позже)
 - [x] 5. Аналитика
 - [x] 6. Я: настройки, мои АЗС, экспорт

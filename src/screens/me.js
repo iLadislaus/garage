@@ -3,6 +3,7 @@ import { CATEGORIES } from '../data/categories.js';
 import { CATALOG, badge } from '../data/stations.js';
 import { ic, I } from '../ui/icons.js';
 import { fmt, esc } from '../ui/format.js';
+import { sync } from '../data/sync.js';
 
 const st = (i) => `style="--i:${i}"`;
 const THEMES = ['auto', 'light', 'dark'];
@@ -19,10 +20,14 @@ const notify = () => ({ push: true, service: true, early: true, tires: true, ins
 export function me() {
   const cars = store.cars;
   const n = notify();
-  const name = store.prefs.name || 'Ладислаус';
+  const acc = sync.account;
+  const name = acc?.name || store.prefs.name || 'Ладислаус';
   const ti = THEMES.indexOf(store.prefs.theme);
   return `<div class="ttl st" ${st(0)}><h1>Я</h1></div>
-  <div class="card glass st prof" ${st(1)}><div class="ava">${esc(name[0])}</div><div><b style="font-size:20px;letter-spacing:-.02em">${esc(name)}</b><div class="lbl">${cars.length} авто · ${fmt(cars.reduce((a, c) => a + c.km, 0))} км на учёте</div></div></div>
+  <div class="card glass st prof" ${st(1)}><div class="ava">${acc?.picture ? `<img src="${esc(acc.picture)}" alt="" referrerpolicy="no-referrer">` : esc(name[0])}</div><div><b style="font-size:20px;letter-spacing:-.02em">${esc(name)}</b><div class="lbl">${cars.length} авто · ${fmt(cars.reduce((a, c) => a + c.km, 0))} км на учёте</div></div></div>
+  ${inviteHTML()}
+  <div class="sec st" ${st(2)}>Аккаунт и общий гараж</div>
+  <div class="card glass st sync-card" ${st(2)}>${syncHTML()}</div>
   <div class="sec st" ${st(2)}>Уведомления</div>
   <div class="card glass st" ${st(2)}>${NOTIFY.map(([k, t, icon, col]) => `<div class="set"><span class="k">${ic(icon, col)}${t}</span><button type="button" class="tg${n[k] ? ' on' : ''}" data-tg="${k}" role="switch" aria-checked="${!!n[k]}" aria-label="${t}"></button></div>`).join('')}
     <div class="lbl" style="padding-top:8px">Push на iPhone заработают, когда приложение будет на экране «Домой» (iOS 16.4+). Подключим следующим шагом.</div></div>
@@ -35,6 +40,49 @@ export function me() {
     <div class="set"><span class="k">${ic('uah', '#34c759')}Валюта</span><span class="chev">₴ UAH</span></div>
     <div class="set prs" data-act="csv" role="button" tabindex="0"><span class="k">${ic('doc', '#0a84ff')}Экспорт трат в CSV</span><span class="chev">›</span></div>
   </div>`;
+}
+
+/* ---------- аккаунт и синхронизация ---------- */
+const SYNC_TEXT = {
+  off: ['Только на этом телефоне', 'Войдите через Google, чтобы хранить траты в базе и вести гараж вдвоём.', 'var(--mut)'],
+  ok: ['Синхронизировано', '', 'var(--ok)'],
+  offline: ['Нет сети', 'Изменения сохранены на телефоне и уйдут, когда появится интернет.', 'var(--warn)'],
+  error: ['Сервер не ответил', 'Изменения сохранены на телефоне, попробуем ещё раз.', 'var(--warn)'],
+  unauthorized: ['Вход истёк', 'Войдите снова, изменения на телефоне не пропадут.', 'var(--bad)'],
+  not_configured: ['Сервер не настроен', 'В Cloudflare не подключена база или вход через Google.', 'var(--bad)'],
+};
+
+const G_LOGO = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#ea4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285f4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#fbbc05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34a853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
+
+/** Ссылка на вход через Google (код приглашения, если есть, передаём серверу). */
+export const loginUrl = (invite = pendingInvite()) => `/api/auth/start${invite ? `?invite=${invite}` : ''}`;
+const googleBtn = (text) => `<a class="btn gbtn prs" href="${loginUrl()}">${G_LOGO}${text}</a>`;
+
+export function pendingInvite() {
+  try { return localStorage.getItem('garage:invite') || ''; } catch { return ''; }
+}
+
+function inviteHTML() {
+  if (!pendingInvite()) return '';
+  return `<div class="card glass st invite-card" ${st(1)}><div class="set"><span class="k">${ic('people', '#30d158')}<span><b style="font-weight:600">Вас пригласили в общий гараж</b><span class="lbl" style="display:block">Машины и траты станут общими. Ваши записи с этого телефона переедут туда же.</span></span></span></div>
+    ${sync.account ? '<button type="button" class="btn prs wide-btn" data-act="join">Присоединиться</button>' : googleBtn('Войти и присоединиться')}
+    <button type="button" class="link" data-act="invite-no" style="display:block;margin:10px auto 2px">Не сейчас</button></div>`;
+}
+
+export function syncHTML() {
+  const acc = sync.account;
+  const [t, sub, col] = SYNC_TEXT[sync.status] || SYNC_TEXT.off;
+  const last = sync.lastSync ? new Date(sync.lastSync) : null;
+  const when = last ? `последний раз ${last.toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : '';
+  const pend = sync.pending ? `ждут отправки: ${sync.pending}` : '';
+  const head = `<div class="set"><span class="k">${ic('cloud', '#0a84ff')}<span><b style="font-weight:600">${t}</b><span class="lbl" style="display:block">${[sub, acc ? when : '', pend].filter(Boolean).join(' · ')}</span></span></span><i class="sdot" style="background:${col}"></i></div>`;
+  if (!acc) return `${head}<div class="set" style="display:block">${googleBtn('Войти через Google')}</div>`;
+  if (sync.status === 'unauthorized') return `${head}<div class="set" style="display:block">${googleBtn('Войти снова')}</div>`;
+  const people = sync.members.length ? sync.members : [acc];
+  return `${head}
+    <div class="set"><span class="k">${ic('people', '#30d158')}<span><b style="font-weight:600">В гараже ${people.length === 1 ? 'только вы' : `${people.length} чел.`}</b><span class="lbl" style="display:block">${people.map((m) => esc(m.name || m.email)).join(', ')}</span></span></span></div>
+    <div class="set"><button type="button" class="link" data-act="invite">Пригласить в гараж</button><button type="button" class="link" data-act="sync-now">Обновить</button></div>
+    <div class="set"><span class="lbl">${esc(acc.email)}</span><button type="button" class="link" data-act="logout" style="color:var(--bad)">Выйти</button></div>`;
 }
 
 /* ---------- каталог АЗС ---------- */
@@ -87,7 +135,7 @@ function exportCsv() {
 }
 
 /** Поведение экрана «Я». */
-export function mountMe(s, { app, applyTheme, island, rerender }) {
+export function mountMe(s, { app, applyTheme, island, rerender, syncNow, invite, join, dropInvite, logout }) {
   const az = app.querySelector('.azs');
 
   const renderList = () => {
@@ -137,6 +185,11 @@ export function mountMe(s, { app, applyTheme, island, rerender }) {
     }
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'azs') openAzs();
+    if (act === 'invite') invite();
+    if (act === 'join') join();
+    if (act === 'invite-no') dropInvite();
+    if (act === 'logout') logout();
+    if (act === 'sync-now') syncNow();
     if (act === 'csv') {
       const n = exportCsv();
       island('Экспорт в CSV', `${n} трат сохранено в файл`, true);

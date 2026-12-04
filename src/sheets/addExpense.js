@@ -94,7 +94,7 @@ function detHTML() {
 function sheetHTML() {
   const c = store.car();
   return `<div class="grab"></div>
-  <div class="shd"><b id="addttl">Новая трата</b><span class="lbl">${esc(`${c.make} ${c.model}`)} · ${fmt(c.km)} км</span></div>
+  <div class="shd"><b id="addttl">Новая трата</b><span class="lbl">${esc(`${c.make} ${c.model}`)}${c.km ? ` · ${fmt(c.km)} км` : ''}</span></div>
   <div class="cats" role="radiogroup" aria-label="Категория">${CAT_KEYS.map((k) => {
     const x = CATEGORIES[k];
     return `<button type="button" role="radio" aria-checked="${k === S.cat}" class="cat${k === S.cat ? ' on' : ''}" data-cat="${k}">${ic(x.icon, x.color)}${x.name}</button>`;

@@ -29,7 +29,7 @@ export function home() {
   <div class="hero st" ${st(1)}>
     <div class="nm">${esc([`${c.make} ${c.model}`, c.trim, c.year].filter(Boolean).join(' · '))}</div>
     ${carImage(c, 'drive')}
-    <div class="odo"><span data-roll="${c.km}"></span><small>км</small></div>
+    ${c.km ? `<div class="odo"><span data-roll="${c.km}"></span><small>км</small></div>` : `<button type="button" class="btn glass prs setkm" data-act="km" data-id="${esc(c.id)}">Указать пробег</button>`}
     ${c.plate ? `<br><span class="plate glass">${esc(c.plate)}</span>` : ''}
   </div>
   <div class="wg">

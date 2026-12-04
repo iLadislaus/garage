@@ -497,3 +497,8 @@ body {
 .nokm b { color: var(--warn); font-size: 15px; }
 .nokm .lbl { margin: 0; line-height: 1.35; }
 .nokm .go { color: var(--ac); font-weight: 600; }
+
+/* «Проверено, в норме» */
+.mini-btn.ok { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.ckd { color: var(--ok); font-weight: 600; }
+.cks .chips button.on { background: color-mix(in srgb, var(--ok) 22%, transparent); color: var(--ok); }

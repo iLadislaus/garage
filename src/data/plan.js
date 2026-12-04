@@ -109,9 +109,13 @@ const ALIASES = { 'Ремень навесного оборудования': [B
 export function planWithHistory(car, expenses = []) {
   const plan = car.plan || [];
   const best = new Map(); // имя пункта → { km, at }
+  const seen = new Map(); // имя пункта → пробег последней проверки «в норме»
   for (const e of expenses) {
     if (e.carId !== car.id || e.cat !== 'service') continue;
     const km = +e.details?.km || 0;
+    for (const w of e.details?.checked || []) {
+      for (const name of ALIASES[w] || [w]) if (km > (seen.get(name) || 0)) seen.set(name, km);
+    }
     for (const w of e.details?.works || []) {
       for (const name of ALIASES[w] || [w]) {
         const b = best.get(name) || { km: 0, at: '' };
@@ -121,7 +125,9 @@ export function planWithHistory(car, expenses = []) {
       }
     }
   }
-  return plan.map((p) => {
+  return plan.map((p0) => {
+    const ck = seen.get(p0.name);
+    const p = ck && ck > (p0.checked?.km || 0) ? { ...p0, checked: { km: ck } } : p0;
     const b = best.get(p.name);
     if (!b) return p;
     if (p.unit === 'мес') return b.at && (!p.last || b.at > p.last) ? { ...p, last: b.at } : p;
@@ -131,15 +137,30 @@ export function planWithHistory(car, expenses = []) {
 
 /** Пункты регламента, отмеченные в тратах ТО без пробега: их нельзя учесть, пока не указан пробег. */
 export function worksWithoutKm(car, expenses = []) {
-  return expenses.filter((e) => e.carId === car.id && e.cat === 'service' && e.details?.works?.length && !(e.details?.km > 0));
+  return expenses.filter((e) => e.carId === car.id && e.cat === 'service' && (e.details?.works?.length || e.details?.checked?.length) && !(e.details?.km > 0));
 }
 
-/** { q: доля интервала (1 = пора), left: остаток, unit } */
+/**
+ * Пункты, которые можно не менять, а проверить: изношенность видно глазами или прибором.
+ * Масло и фильтры меняют строго по пробегу, проверка их не откладывает.
+ */
+export const canCheck = (p) => p.unit === 'км' && !/^Масло и масляный|фильтр/i.test(p.name);
+
+/** Через сколько км снова проверить после «в норме»: треть интервала, но не больше 10 000. */
+export const checkStep = (p) => Math.max(3000, Math.min(10000, Math.round(p.every / 3 / 1000) * 1000));
+
+/** { q: доля интервала (1 = пора), left: остаток, unit, checked?: пробег проверки, если считаем от неё } */
 export function progress(car, p) {
   if (p.unit === 'мес') {
     const days = (Date.now() - new Date(p.last)) / 864e5;
     const total = p.every * 30.4;
     return { q: days / total, left: Math.round(total - days), unit: 'дн' };
+  }
+  // Проверено «в норме»: следующая проверка через checkStep, если это позже плановой замены.
+  const ck = p.checked?.km || 0;
+  if (ck > (p.last || 0) && ck + checkStep(p) > (p.last || 0) + p.every) {
+    const step = checkStep(p), used = car.km - ck;
+    return { q: used / step, left: step - used, unit: 'км', checked: ck };
   }
   const used = car.km - p.last;
   return { q: used / p.every, left: p.every - used, unit: 'км' };

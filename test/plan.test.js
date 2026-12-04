@@ -1,7 +1,7 @@
 // Регламент учитывает записанные ТО: пробег из траты становится «последним разом» пункта.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planWithHistory, worksWithoutKm, nextService } from '../src/data/plan.js';
+import { planWithHistory, worksWithoutKm, nextService, progress, canCheck, checkStep } from '../src/data/plan.js';
 
 const car = {
   id: 'sonata', km: 79198,
@@ -72,4 +72,21 @@ test('сохранённый регламент Сонаты приводитс�
   // Старое имя в трате ТО засчитывается новому пункту.
   const p = planWithHistory({ id: 'sonata', plan: up.plan }, [to('2026-01-01T00:00:00Z', 76000, ['Масло АКПП, проверка'])]);
   assert.equal(p[1].last, 76000);
+});
+
+test('«проверено, в норме» откладывает пункт, но не считается заменой', () => {
+  const pads = { g: 'Тормоза', name: 'Колодки передние', every: 30000, unit: 'км', last: 0 };
+  const c = { id: 'sonata', km: 79198, plan: [pads] };
+  assert.equal(canCheck(pads), true);
+  assert.equal(canCheck(car.plan[0]), false); // масло только меняем
+  assert.ok(progress(c, pads).q >= 1);
+  const [p] = planWithHistory(c, [{ ...to('2026-12-01T00:00:00Z', 78000, []), details: { works: [], checked: ['Колодки передние'], km: 78000 } }]);
+  assert.equal(p.last, 0);
+  const r = progress(c, p);
+  assert.equal(r.checked, 78000);
+  assert.equal(r.left, checkStep(pads) - 1198);
+  // Замена после проверки снова считает полный интервал.
+  const r2 = progress(c, { ...p, last: 79000 });
+  assert.equal(r2.checked, undefined);
+  assert.equal(r2.left, 30000 - 198);
 });

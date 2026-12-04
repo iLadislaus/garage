@@ -6,6 +6,7 @@ import { ic } from '../ui/icons.js';
 import { fmt, esc } from '../ui/format.js';
 import { openSheet, closeSheet, isOpen as sheetOpen } from '../ui/sheet.js';
 import { kmFieldHTML, onKmInput } from '../ui/kmfield.js';
+import { canCheck } from '../data/plan.js';
 
 const CAT_KEYS = Object.keys(CATEGORIES);
 const SEASONS = ['Лето → зима', 'Зима → лето'];
@@ -18,7 +19,7 @@ const OTHER = 'Другая';
 const fresh = () => ({
   cat: 'fuel', amt: '',
   station: store.prefs.myStations[0] || OTHER, stationOther: '', fuel: 1, liters: 40,
-  works: new Set(), service: '',
+  works: new Set(), checks: new Set(), service: '',
   repairWhat: '', repairWhere: 1,
   tireType: 1, season: 0, storage: 0, qty: 1, tireSize: '',
   wash: new Set([1]), washWhere: '',
@@ -41,6 +42,8 @@ const input = (key, ph, val) => `<input data-in="${key}" value="${esc(val)}" pla
 const washList = () => [...WASH, ...store.prefs.washCustom];
 const editCar = () => (S.editId && store.cars.find((c) => c.id === S.carId)) || store.car();
 const planWorks = () => (editCar().plan || []).map((p) => p.name);
+/** Что можно отметить «проверено, в норме» (колодки, ремни…): не замена, а осмотр. */
+const checkWorks = () => (editCar().plan || []).filter(canCheck).map((p) => p.name);
 const stationName = () => (S.station === OTHER ? S.stationOther.trim() || OTHER : S.station);
 const amount = () => +S.amt || 0;
 const canSave = () => amount() > 0 && S.km > 0;
@@ -81,7 +84,7 @@ function detHTML() {
         <div class="rowl"><span class="lbl">Литров</span><div class="stp"><button type="button" data-lt="-1" aria-label="Меньше">−</button><b class="lit">${S.liters} л</b><button type="button" data-lt="1" aria-label="Больше">+</button></div></div></div>`;
     }
     case 'service':
-      return `<div class="det"><span class="lbl">Отметить работы из регламента</span>${multi('works', planWorks(), S.works)}<span class="lbl">Сервис</span>${input('service', 'Например, официальный дилер', S.service)}</div>`;
+      return `<div class="det"><span class="lbl">Заменили по регламенту</span>${multi('works', planWorks(), S.works)}<span class="lbl">Проверили, в норме</span><div class="cks">${multi('checks', checkWorks().map((n) => `✓ ${n}`), S.checks)}</div><span class="lbl">Сервис</span>${input('service', 'Например, официальный дилер', S.service)}</div>`;
     case 'repair':
       return `<div class="det"><span class="lbl">Что чинили</span>${input('repairWhat', 'Например, стойка стабилизатора', S.repairWhat)}<span class="lbl">Где</span>${chips('repairWhere', WHERE, S.repairWhere)}</div>`;
     case 'tires':
@@ -124,7 +127,8 @@ function noteFor() {
     case 'fuel': return `${stationName()} · ${S.liters} л ${FUELS[S.fuel]}`;
     case 'service': {
       const w = [...S.works].map((i) => planWorks()[i]);
-      return [w.join(', '), S.service.trim()].filter(Boolean).join(' · ') || 'ТО';
+      const ck = [...S.checks].map((i) => checkWorks()[i]);
+      return [w.join(', '), ck.length ? `проверено: ${ck.join(', ').toLowerCase()}` : '', S.service.trim()].filter(Boolean).join(' · ') || 'ТО';
     }
     case 'repair': return [S.repairWhat.trim() || 'Ремонт', WHERE[S.repairWhere]].join(' · ');
     case 'tires':
@@ -140,7 +144,7 @@ function noteFor() {
 function detailsFor() {
   switch (S.cat) {
     case 'fuel': return { station: stationName(), fuel: FUELS[S.fuel], liters: S.liters };
-    case 'service': return { works: [...S.works].map((i) => planWorks()[i]), service: S.service.trim() };
+    case 'service': return { works: [...S.works].map((i) => planWorks()[i]), checked: [...S.checks].map((i) => checkWorks()[i]), service: S.service.trim() };
     case 'repair': return { what: S.repairWhat.trim(), where: WHERE[S.repairWhere] };
     case 'tires': return S.tireType === 1
       ? { type: 'swap', season: SEASONS[S.season], storage: !!S.storage }
@@ -174,6 +178,8 @@ function fromExpense(e) {
         if (i >= 0) st.works.add(i);
         else if (old[w]) names.forEach((n, j) => old[w].test(n) && st.works.add(j));
       }
+      const cw = checkWorks();
+      for (const w of d.checked || []) if (cw.includes(w)) st.checks.add(cw.indexOf(w));
       st.service = d.service || '';
       break;
     }

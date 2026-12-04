@@ -1,0 +1,72 @@
+import { store } from '../data/store.js';
+import { CATEGORIES } from '../data/categories.js';
+import { carImage } from '../cars/carImage.js';
+import { ic } from '../ui/icons.js';
+import { fmt, uah, relDay, esc } from '../ui/format.js';
+import { spark } from '../ui/roll.js';
+
+const st = (i) => `style="--i:${i}"`;
+const tone = (q) => (q >= 1 ? 'var(--bad)' : q > 0.85 ? 'var(--warn)' : 'var(--ok)');
+const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+
+export function home() {
+  const c = store.car();
+  const { expenses, monthly } = store.data;
+  const ns = c.nextService;
+  const left = ns.atKm - c.km;
+  const late = left < 0;
+  const q = Math.min(1, Math.max(0, 1 - left / ns.intervalKm));
+  const C = 2 * Math.PI * 44;
+  const avg = monthly.reduce((a, b) => a + b, 0) / monthly.length;
+  const thisMonth = monthly.at(-1);
+
+  const nearest = c.plan
+    .map((p) => ({ ...p, used: c.km - p.done }))
+    .map((p) => ({ ...p, q: p.used / p.every }))
+    .sort((a, b) => b.q - a.q)
+    .slice(0, 3);
+
+  const recent = expenses
+    .filter((e) => e.carId === c.id)
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, 4);
+
+  return `<div class="ttl st" ${st(0)}><h1>Общее</h1></div>
+  <div class="hero st" ${st(1)}>
+    <div class="nm">${esc(`${c.make} ${c.model} · ${c.trim} · ${c.year}`)}</div>
+    ${carImage(c, 'drive')}
+    <div class="odo"><span data-roll="${c.km}"></span><small>км</small></div><br>
+    <span class="plate glass">${esc(c.plate)}</span>
+  </div>
+  <div class="wg">
+    <div class="card glass st" ${st(2)}><span class="lbl">До ${esc(ns.name)}</span>
+      <div class="ringw"><svg viewBox="0 0 104 104" aria-hidden="true">
+        <defs><linearGradient id="ringg" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="var(--ok)"/><stop offset="1" stop-color="#2fd2c4"/></linearGradient></defs>
+        <circle cx="52" cy="52" r="44" fill="none" stroke="var(--fill)" stroke-width="10"/>
+        <circle class="arc" cx="52" cy="52" r="44" fill="none" stroke="${late ? 'var(--bad)' : 'url(#ringg)'}" stroke-width="10" stroke-linecap="round" transform="rotate(-90 52 52)" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-off="${C * (1 - q)}"/></svg>
+        <div class="rc"><b>${late ? '+' + fmt(-left) : fmt(left)}</b><div class="lbl">км</div></div></div>
+      <span class="lbl" style="text-align:center;color:${late ? 'var(--bad)' : 'var(--mut)'}">${late ? 'Просрочено' : '≈ ' + Math.round(left / c.kmPerDay) + ' дней'}</span>
+    </div>
+    <div class="card glass st" ${st(3)}><span class="lbl">Траты за ${MONTHS[new Date().getMonth()]}</span>
+      <div style="align-self:center"><div class="big"><span data-roll="${thisMonth}"></span> ₴</div><div class="lbl" style="margin-top:6px">≈ ${uah(Math.round(avg / 100) * 100)} в месяц</div></div>
+      <svg viewBox="0 0 120 36" style="width:100%;height:36px;overflow:visible" aria-hidden="true"><path class="drawn" d="${spark(monthly, 120, 34)}" fill="none" stroke="var(--ac)" stroke-width="2.6" stroke-linecap="round" pathLength="1" stroke-dasharray="1"/></svg>
+    </div>
+  </div>
+  <div class="sec st" ${st(4)}>Ближайшее</div>
+  <div class="card glass st" ${st(4)}>${nearest
+    .map((p, i) => `<div class="it">${ic(i === 0 ? 'tool' : i === 1 ? 'gauge' : 'cal', tone(p.q))}
+      <div><div class="t">${esc(p.name)}</div><div class="bar"><i style="--i:${i};width:${Math.min(100, p.q * 100)}%;background:${tone(p.q)}"></i></div></div>
+      <div class="amt" style="color:${p.q >= 1 ? 'var(--bad)' : 'inherit'}">${p.q >= 1 ? 'пора' : fmt(p.every - p.used) + ' ' + p.unit}</div></div>`)
+    .join('')}</div>
+  <div class="sec st" ${st(5)}>Последние траты</div>
+  <div class="card glass st" ${st(5)}>${
+    recent.length
+      ? recent
+          .map((e) => {
+            const k = CATEGORIES[e.cat];
+            return `<div class="it">${ic(k.icon, k.color)}<div><div class="t">${k.name}</div><div class="lbl">${esc(e.note || '')}</div></div><div class="amt">−${uah(e.amount)}<div class="lbl">${relDay(e.at)}</div></div></div>`;
+          })
+          .join('')
+      : '<div class="empty"><b>Трат пока нет</b><span class="lbl">Нажмите «+», чтобы записать первую</span></div>'
+  }</div>`;
+}

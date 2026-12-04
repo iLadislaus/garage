@@ -1,0 +1,163 @@
+import './styles/app.css';
+import { store } from './data/store.js';
+import { I, TABS } from './ui/icons.js';
+import { roll } from './ui/roll.js';
+import { home } from './screens/home.js';
+import { placeholder } from './screens/placeholder.js';
+
+const SCREENS = [home, placeholder('Гараж'), placeholder('Аналитика'), placeholder('Я')];
+const app = document.getElementById('app');
+const $ = (s) => app.querySelector(s);
+const $$ = (s) => [...app.querySelectorAll(s)];
+let tab = 0;
+
+app.innerHTML = `<div class="wall" aria-hidden="true"><i class="o1"></i><i class="o2"></i><i class="o3"></i><i class="grain"></i></div>
+  <div class="island" role="status" aria-live="polite"><div class="ic"></div></div>
+  <div class="edge"></div><div class="cnav glass" aria-hidden="true"></div>
+  <main class="view"></main>
+  <div class="dock">
+    <nav class="tabbar glass" aria-label="Разделы"><i class="lens"></i>${TABS.map(([t, s], i) => `<button type="button" data-t="${i}"><svg viewBox="0 0 24 24" aria-hidden="true">${s}</svg>${t}</button>`).join('')}</nav>
+    <button type="button" class="fab glass" aria-label="Добавить трату"><svg viewBox="0 0 24 24" aria-hidden="true">${I.plus}</svg></button>
+  </div>`;
+
+// Преломление стекла через SVG-фильтр работает только в Chrome; в Safari остаётся обычное размытие.
+if (/Chrome\//.test(navigator.userAgent)) app.classList.add('refract');
+
+const view = $('.view');
+const lens = $('.lens');
+const isl = $('.island');
+
+/* тема: авто / светлая / тёмная */
+const mq = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const t = store.prefs.theme;
+  const dark = t === 'dark' || (t === 'auto' && mq.matches);
+  document.documentElement.classList.toggle('dark', dark);
+}
+mq.addEventListener('change', applyTheme);
+
+/* обои подстраиваются под цвет выбранной машины */
+function applyCar() {
+  const [c1, c2, c3] = store.car().palette;
+  const r = document.documentElement.style;
+  r.setProperty('--c1', c1);
+  r.setProperty('--c2', c2);
+  r.setProperty('--c3', c3);
+}
+
+/* экраны */
+function mount(s) {
+  s.querySelectorAll('[data-roll]').forEach((e) => roll(e, +e.dataset.roll));
+  const arc = s.querySelector('.arc');
+  if (arc) requestAnimationFrame(() => requestAnimationFrame(() => (arc.style.strokeDashoffset = arc.dataset.off)));
+  s.addEventListener(
+    'scroll',
+    () => {
+      const on = s.scrollTop > 36;
+      $('.edge').classList.toggle('on', on);
+      $('.cnav').classList.toggle('on', on);
+    },
+    { passive: true }
+  );
+  s.addEventListener('pointermove', (e) => {
+    const g = e.target.closest('.glass');
+    if (!g) return;
+    const r = g.getBoundingClientRect();
+    g.style.setProperty('--mx', e.clientX - r.left + 'px');
+    g.style.setProperty('--my', e.clientY - r.top + 'px');
+  });
+}
+
+function lensTo(i, hop) {
+  const b = $$('.tabbar button')[i];
+  lens.style.transform = `translateX(${b.offsetLeft - 4}px)`;
+  if (hop) {
+    lens.classList.remove('hop');
+    void lens.offsetWidth;
+    lens.classList.add('hop');
+  }
+}
+
+function show(i, { hop = true } = {}) {
+  const old = view.querySelector('.scr:not(.out)');
+  if (old) {
+    old.classList.add('out');
+    setTimeout(() => old.parentNode && view.removeChild(old), 280);
+  }
+  const s = document.createElement('div');
+  s.className = 'scr in';
+  s.innerHTML = SCREENS[i]();
+  view.appendChild(s);
+  tab = i;
+  mount(s);
+  $$('.tabbar button').forEach((b, j) => {
+    b.classList.toggle('on', j === i);
+    if (j === i) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+  lensTo(i, hop);
+  $('.edge').classList.remove('on');
+  $('.cnav').classList.remove('on');
+  $('.cnav').textContent = TABS[i][0];
+  history.replaceState(null, '', i ? '#' + i : location.pathname);
+}
+
+/* «линзу» в доке можно тянуть пальцем */
+{
+  const bar = $('.tabbar');
+  let drag = null;
+  bar.addEventListener('pointerdown', (e) => {
+    const r = bar.getBoundingClientRect();
+    drag = { r, w: (r.width - 8) / 4 };
+    bar.setPointerCapture(e.pointerId);
+    lens.classList.add('drag');
+  });
+  bar.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const x = Math.max(0, Math.min(drag.r.width - 8 - drag.w, e.clientX - drag.r.left - 4 - drag.w / 2));
+    lens.style.transform = `translateX(${x}px)`;
+    const idx = Math.round(x / drag.w);
+    $$('.tabbar button').forEach((b, j) => b.classList.toggle('on', j === idx));
+  });
+  const end = (e) => {
+    if (!drag) return;
+    const idx = Math.max(0, Math.min(3, Math.floor((e.clientX - drag.r.left - 4) / drag.w)));
+    drag = null;
+    lens.classList.remove('drag');
+    if (idx !== tab) show(idx);
+    else {
+      lensTo(idx, true);
+      $$('.tabbar button').forEach((b, j) => b.classList.toggle('on', j === idx));
+    }
+  };
+  bar.addEventListener('pointerup', end);
+  bar.addEventListener('pointercancel', end);
+  bar.addEventListener('keydown', (e) => {
+    const b = e.target.closest('button');
+    if (b && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      show(+b.dataset.t);
+    }
+  });
+}
+
+/* «остров»: короткое сообщение внутри приложения (это не системный Dynamic Island) */
+let islT;
+function island(title, text) {
+  isl.querySelector('.ic').innerHTML = `<span class="isvg"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round">${I.plus}</svg></span><div><small>${title}</small><b>${text}</b></div>`;
+  isl.classList.add('big');
+  clearTimeout(islT);
+  islT = setTimeout(() => isl.classList.remove('big'), 3200);
+}
+isl.addEventListener('click', () => isl.classList.remove('big'));
+
+$('.fab').addEventListener('click', () => island('Добавление трат', 'Переносим следующим шагом'));
+
+applyTheme();
+applyCar();
+show(Math.min(3, Math.max(0, +location.hash.slice(1) || 0)), { hop: false });
+addEventListener('resize', () => lensTo(tab, false));
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}

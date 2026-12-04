@@ -2,14 +2,22 @@
 // Пункт: { g: группа, name, every, unit: 'км' | 'мес', last: пробег (км) или дата ISO (мес) последнего выполнения }
 // Шаблоны черновые, их правит владелец. Точный регламент подтверждаем по сервисной книжке.
 
-const km = (g, name, every, last = 0) => ({ g, name, every, unit: 'км', last });
+const km = (g, name, every, last = 0, extra = {}) => ({ g, name, every, unit: 'км', last, ...extra });
+
+/** Два приводных ремня Smartstream G2.5 (каталог Hyundai: 25212-2S000 6PK1080 и 25212-2S050 3PK771), меняют вместе. */
+const BELT_MAIN = 'Ремень приводной основной (6PK1080)';
+const BELT_PUMP = 'Ремень помпы (3PK771)';
+const G25_BELTS = [
+  km('Двигатель', BELT_MAIN, 60000, 0, { set: 'belts' }),
+  km('Двигатель', BELT_PUMP, 60000, 0, { set: 'belts' }),
+];
 
 /** Hyundai Sonata DN8 (2019+), Smartstream G2.5 + 8АКПП. Черновик по сервисной книжке, уточнить. */
 const SONATA_DN8_25 = [
   km('Двигатель', 'Масло и масляный фильтр', 10000),
   km('Двигатель', 'Воздушный фильтр', 30000),
   km('Двигатель', 'Свечи зажигания', 90000),
-  km('Двигатель', 'Ремень навесного оборудования', 60000),
+  ...G25_BELTS,
   km('Двигатель', 'Цепь ГРМ, проверка', 90000),
   km('Жидкости', 'Антифриз', 160000),
   km('Жидкости', 'Тормозная жидкость', 40000),
@@ -44,6 +52,20 @@ export function planFor(car) {
   const t = TEMPLATES.find((x) => x.match(car));
   const items = (t ? t.items : GENERIC).map((p) => ({ ...p, last: Math.floor((car.km || 0) / p.every) * p.every }));
   return { src: t ? t.src : 'Общий шаблон: модели пока нет в базе, проверьте интервалы', items };
+}
+
+/**
+ * Обновить регламент, сохранённый раньше: у Сонаты DN8 вместо одного «ремня навесного» два ремня.
+ * Отметка «последний раз» переносится на оба. Возвращает новый план или null, если менять нечего.
+ */
+export function upgradePlan(car) {
+  const plan = car.plan || [];
+  const old = plan.findIndex((p) => p.name === 'Ремень навесного оборудования');
+  if (old < 0 || !TEMPLATES[0].match(car)) return null;
+  const last = plan[old].last;
+  const out = [...plan];
+  out.splice(old, 1, ...G25_BELTS.map((b) => ({ ...b, last })));
+  return out;
 }
 
 /** { q: доля интервала (1 = пора), left: остаток, unit } */

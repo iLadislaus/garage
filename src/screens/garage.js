@@ -35,7 +35,7 @@ export function planHTML(c) {
         <div class="lbl">каждые ${fmt(p.every)} ${p.unit} · ${r.q >= 1 ? 'пора менять' : `осталось ${fmt(r.left)} ${r.unit}`}</div>
         <div class="bar"><i style="--i:${i % 6};width:${Math.min(100, Math.max(0, r.q * 100))}%;background:${tone(r.q)}"></i></div></div>
         <b>${Math.max(0, Math.round(r.q * 100))}%</b>
-        <div class="done"><button type="button" class="mini-btn" data-act="plan-done" data-i="${i}">Сделано на ${fmt(c.km)} км</button></div>
+        <div class="done"><button type="button" class="mini-btn" data-act="plan-done" data-i="${i}">Сделано на ${fmt(c.km)} км</button>${p.set ? ` <button type="button" class="mini-btn alt" data-act="plan-done" data-i="${i}" data-set="${esc(p.set)}">Заменены оба ремня</button>` : ''}</div>
       </div>`;
     })
     .join('')}</div>`;
@@ -86,7 +86,10 @@ export function mountGarage(s, { onCarChange, onKm }) {
     const done = e.target.closest('[data-act="plan-done"]');
     if (done) {
       const c = store.car();
-      const plan = c.plan.map((p, i) => (i === +done.dataset.i ? { ...p, last: p.unit === 'мес' ? new Date().toISOString() : c.km } : p));
+      // «Заменены оба ремня»: отметка на все пункты из одного набора (ремни меняют вместе).
+      const set = done.dataset.set;
+      const hit = (p, i) => i === +done.dataset.i || (set && p.set === set);
+      const plan = c.plan.map((p, i) => (hit(p, i) ? { ...p, last: p.unit === 'мес' ? new Date().toISOString() : c.km } : p));
       store.updateCar(c.id, { plan });
       return refreshPlan(s);
     }

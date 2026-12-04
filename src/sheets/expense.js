@@ -22,7 +22,7 @@ export function initExpenseSheet(app, onDeleted) {
     const k = CATEGORIES[e.cat];
     const car = store.cars.find((c) => c.id === e.carId);
     el.innerHTML = `<div class="grab"></div>
-      <div class="ehd">${ic(k.icon, k.color)}<div><b id="expttl">${k.name}</b><span class="lbl">${esc(when(e.at))}${car ? ` · ${esc(`${car.make} ${car.model}`)}` : ''}</span></div></div>
+      <div class="ehd">${ic(k.icon, k.color)}<div><b id="expttl">${k.name}</b><span class="lbl">${esc(when(e.at))}${car ? ` · ${esc(`${car.make} ${car.model}`)}` : ''}${e.details?.km ? ` · ${fmt(e.details.km)} км` : ''}</span></div></div>
       <div class="amtv">−${fmt(e.amount)}<span class="cur">₴</span></div>
       ${e.note ? `<div class="det"><span class="lbl">Подробности</span><div class="enote">${esc(e.note)}</div></div>` : ''}
       <button class="save del" type="submit">Удалить трату</button>

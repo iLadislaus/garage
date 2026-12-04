@@ -247,6 +247,9 @@ const expSheet = initExpenseSheet(app, (item) => {
 function refreshHome() {
   const s = view.querySelector('.scr:not(.out)');
   if (tab !== 0 || !s) return;
+  // Трата принесла новый пробег: одометр и следующее ТО на «Общем» перерисовываем целиком.
+  const odo = s.querySelector('.odo [data-roll]');
+  if ((odo ? +odo.dataset.roll : 0) !== (store.car().km || 0)) return show(0, { hop: false });
   const total = s.querySelector('.month-total');
   if (total) roll(total, store.monthly(1)[0].sum);
   const avg = s.querySelector('.month-avg');

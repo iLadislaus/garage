@@ -5,6 +5,7 @@ import { badge, FUELS, WASH, TIRE_TYPES } from '../data/stations.js';
 import { ic } from '../ui/icons.js';
 import { fmt, esc } from '../ui/format.js';
 import { openSheet, closeSheet, isOpen as sheetOpen } from '../ui/sheet.js';
+import { kmFieldHTML, onKmInput } from '../ui/kmfield.js';
 
 const CAT_KEYS = Object.keys(CATEGORIES);
 const SEASONS = ['Лето → зима', 'Зима → лето'];
@@ -24,6 +25,7 @@ const fresh = () => ({
   insType: 0,
   comment: '',
   date: '', // '' = сегодня, иначе YYYY-MM-DD
+  km: 0, // пробег на момент траты; при открытии подставляется последний
 });
 let S = fresh();
 
@@ -37,6 +39,7 @@ const washList = () => [...WASH, ...store.prefs.washCustom];
 const planWorks = () => store.car().plan.map((p) => p.name);
 const stationName = () => (S.station === OTHER ? S.stationOther.trim() || OTHER : S.station);
 const amount = () => +S.amt || 0;
+const canSave = () => amount() > 0 && S.km > 0;
 
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 function nowLabel() {
@@ -101,9 +104,10 @@ function sheetHTML() {
   }).join('')}</div>
   <div class="amtv" aria-live="polite"><span class="av">${fmt(amount())}</span><span class="cur">₴</span></div>
   <label class="when prs"><span class="lbl sub">${subLabel()}</span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><input type="date" data-date value="${S.date || ymd(new Date())}" max="${ymd(new Date())}" aria-label="Дата траты"></label>
+  ${kmFieldHTML(S.km, c.km || 0)}
   <div class="detw">${detHTML()}</div>
   <div class="keys">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', '⌫'].map((k) => `<button type="button" data-k="${k}" aria-label="${k === '⌫' ? 'Стереть' : k}">${k}</button>`).join('')}</div>
-  <button class="save" type="submit"${amount() ? '' : ' disabled'}>Сохранить</button>`;
+  <button class="save" type="submit"${canSave() ? '' : ' disabled'}>Сохранить</button>`;
 }
 
 function noteFor() {
@@ -152,7 +156,7 @@ export function initAddSheet(app, onSaved) {
     const av = sheet.querySelector('.av');
     av.innerHTML = `<span class="pop">${fmt(amount())}</span>`;
     sheet.querySelector('.sub').textContent = subLabel();
-    sheet.querySelector('.save').disabled = !amount();
+    sheet.querySelector('.save').disabled = !canSave();
   };
   const renderDet = () => {
     sheet.querySelector('.detw').innerHTML = detHTML();
@@ -160,6 +164,7 @@ export function initAddSheet(app, onSaved) {
   };
 
   function open() {
+    S.km = store.car().km || 0;
     sheet.innerHTML = sheetHTML();
     app.classList.add('addopen');
     fab.setAttribute('aria-label', 'Закрыть');
@@ -234,10 +239,16 @@ export function initAddSheet(app, onSaved) {
     sheet.querySelector('.sub').textContent = subLabel();
   });
   sheet.addEventListener('input', (e) => {
+    if (e.target.dataset.km) {
+      S.km = onKmInput(e.target, sheet, store.car().km || 0);
+      sheet.querySelector('.save').disabled = !canSave();
+      return;
+    }
     const k = e.target.dataset.in;
     if (k) S[k] = e.target.value;
   });
   sheet.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.dataset.km) { e.preventDefault(); e.target.blur(); return; }
     if (e.key === 'Enter' && e.target.id === 'wnew') {
       e.preventDefault();
       sheet.querySelector('[data-act="wash-add"]').click();
@@ -255,8 +266,9 @@ export function initAddSheet(app, onSaved) {
   sheet.addEventListener('submit', (e) => {
     e.preventDefault();
     const v = amount();
-    if (!v) return;
-    const item = store.addExpense({ cat: S.cat, amount: v, note: noteFor(), details: detailsFor(), at: atISO() });
+    if (!canSave()) return;
+    const item = store.addExpense({ cat: S.cat, amount: v, note: noteFor(), details: { ...detailsFor(), km: S.km }, at: atISO() });
+    store.noteKm(item.carId, S.km);
     close();
     const cat = S.cat;
     S = { ...fresh(), cat, station: S.station, fuel: S.fuel };

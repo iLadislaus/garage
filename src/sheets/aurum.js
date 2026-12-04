@@ -6,6 +6,7 @@ import { badge, FUELS } from '../data/stations.js';
 import { ic } from '../ui/icons.js';
 import { uah, esc } from '../ui/format.js';
 import { openSheet, closeSheet } from '../ui/sheet.js';
+import { kmFieldHTML, onKmInput } from '../ui/kmfield.js';
 
 /** Что знаем о связи: null — ещё не спрашивали. */
 export const aurum = { state: null, busy: false, err: '' };
@@ -84,6 +85,8 @@ function guess(carId, amount) {
   return { fuel: fuel < 0 ? 1 : fuel, liters: Math.max(1, Math.min(200, Math.round(amount / price))) };
 }
 
+const carKm = (id) => store.cars.find((c) => c.id === id)?.km || 0;
+
 const NOTE = {
   wait: 'Ждём возврат от АЗС: обычно он приходит через пару минут.',
   small: 'Сумма очень маленькая, проверьте, была ли заправка.',
@@ -97,7 +100,7 @@ export function initAurumSheet(app, { onChange, island }) {
   const formFor = (x) => {
     if (!form.has(x.id)) {
       const carId = store.car().id;
-      form.set(x.id, { carId, ...guess(carId, x.amount) });
+      form.set(x.id, { carId, km: carKm(carId), ...guess(carId, x.amount) });
     }
     return form.get(x.id);
   };
@@ -117,8 +120,9 @@ export function initAurumSheet(app, { onChange, island }) {
       btns = `<button type="button" class="btn prs" data-do="fix">Исправить сумму</button><button type="button" class="link" data-do="no">Оставить</button>`;
     } else if (x.status !== 'wait') {
       body = `${cars}<div class="chips">${FUELS.map((t, i) => `<button type="button" data-fuel="${i}" class="${i === f.fuel ? 'on' : ''}" aria-pressed="${i === f.fuel}">${t}</button>`).join('')}</div>
-        <div class="rowl"><span class="lbl">Литров, примерно</span><div class="stp"><button type="button" data-lt="-1" aria-label="Меньше">−</button><b class="lit">${f.liters} л</b><button type="button" data-lt="1" aria-label="Больше">+</button></div></div>`;
-      btns = `<button type="button" class="btn prs" data-do="add">Добавить</button><button type="button" class="link" data-do="no" style="color:var(--bad)">Не моё</button>`;
+        <div class="rowl"><span class="lbl">Литров, примерно</span><div class="stp"><button type="button" data-lt="-1" aria-label="Меньше">−</button><b class="lit">${f.liters} л</b><button type="button" data-lt="1" aria-label="Больше">+</button></div></div>
+        ${kmFieldHTML(f.km, carKm(f.carId), esc(x.id))}`;
+      btns = `<button type="button" class="btn prs" data-do="add"${f.km ? '' : ' disabled'}>Добавить</button><button type="button" class="link" data-do="no" style="color:var(--bad)">Не моё</button>`;
     }
     return `<div class="acard" data-id="${esc(x.id)}">
       <div class="ahd"><span class="stb" style="background:${b.bg};color:${b.fg}">${esc(b.abbr)}</span><b>${esc(x.station)}</b><span class="aamt">${uah(x.amount)}</span></div>
@@ -155,8 +159,12 @@ export function initAurumSheet(app, { onChange, island }) {
     const f = formFor(x);
     const aur = { charge: x.id, refunds: x.refunds, exact: x.exact, account: x.account };
     if (what === 'add') {
+      if (!f.km) return;
       const fuel = FUELS[f.fuel];
-      store.addExpense({ id: `aurum-${x.id}`, carId: f.carId, cat: 'fuel', amount: x.amount, at: x.at, note: `${x.station} · ≈${f.liters} л ${fuel}`, details: { station: x.station, fuel, liters: f.liters, approx: true, aurum: aur } });
+      store.addExpense({ id: `aurum-${x.id}`, carId: f.carId, cat: 'fuel', amount: x.amount, at: x.at, note: `${x.station} · ≈${f.liters} л ${fuel}`, details: { station: x.station, fuel, liters: f.liters, approx: true, km: f.km, aurum: aur } });
+      store.noteKm(f.carId, f.km);
+      // Следующие заправки в списке получают уже новый пробег.
+      for (const [k, g] of form) if (k !== x.id && g.carId === f.carId && g.km < f.km) g.km = f.km;
       island(esc(x.station), `−${uah(x.amount)} записано`, true);
     } else if (what === 'link') {
       const e = store.expenses().find((y) => y.id === x.expense.id);
@@ -179,9 +187,22 @@ export function initAurumSheet(app, { onChange, island }) {
     if (!x) return;
     const f = formFor(x), d = b.dataset;
     if (d.do) return act(x, d.do);
-    if (d.car) { Object.assign(f, { carId: d.car, ...guess(d.car, x.amount) }); return render(); }
+    if (d.car) { Object.assign(f, { carId: d.car, km: carKm(d.car), ...guess(d.car, x.amount) }); return render(); }
     if (d.fuel) { f.fuel = +d.fuel; card.querySelectorAll('[data-fuel]').forEach((y) => { y.classList.toggle('on', y === b); y.setAttribute('aria-pressed', y === b); }); return; }
     if (d.lt) { f.liters = Math.max(1, Math.min(200, f.liters + +d.lt)); card.querySelector('.lit').textContent = `${f.liters} л`; }
+  });
+  el.addEventListener('input', (e) => {
+    const inp = e.target;
+    if (!inp.dataset.km) return;
+    const card = inp.closest('.acard');
+    const f = form.get(card?.dataset.id);
+    if (!f) return;
+    f.km = onKmInput(inp, card, carKm(f.carId));
+    const add = card.querySelector('[data-do="add"]');
+    if (add) add.disabled = !f.km;
+  });
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.dataset.km) { e.preventDefault(); e.target.blur(); }
   });
   el.addEventListener('submit', (e) => e.preventDefault());
   el.setAttribute('aria-hidden', 'true');

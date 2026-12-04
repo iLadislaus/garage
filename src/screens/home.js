@@ -17,7 +17,6 @@ export function home() {
   const late = left < 0;
   const q = Math.min(1, Math.max(0, 1 - left / ns.intervalKm));
   const C = 2 * Math.PI * 44;
-  const avg = monthly.reduce((a, b) => a + b, 0) / monthly.length;
   const thisMonth = monthly.at(-1);
 
   const nearest = c.plan
@@ -27,10 +26,10 @@ export function home() {
 
   return `<div class="ttl st" ${st(0)}><h1>Общее</h1></div>
   <div class="hero st" ${st(1)}>
-    <div class="nm">${esc(`${c.make} ${c.model} · ${c.trim} · ${c.year}`)}</div>
+    <div class="nm">${esc([`${c.make} ${c.model}`, c.trim, c.year].filter(Boolean).join(' · '))}</div>
     ${carImage(c, 'drive')}
-    <div class="odo"><span data-roll="${c.km}"></span><small>км</small></div><br>
-    <span class="plate glass">${esc(c.plate)}</span>
+    <div class="odo"><span data-roll="${c.km}"></span><small>км</small></div>
+    ${c.plate ? `<br><span class="plate glass">${esc(c.plate)}</span>` : ''}
   </div>
   <div class="wg">
     <div class="card glass st" ${st(2)}><span class="lbl">До ${esc(ns.name)}</span>
@@ -42,7 +41,7 @@ export function home() {
       <span class="lbl" style="text-align:center;color:${late ? 'var(--bad)' : 'var(--mut)'}">${late ? 'Просрочено' : '≈ ' + Math.round(left / (c.kmPerDay || 40)) + ' дней'}</span>
     </div>
     <div class="card glass st" ${st(3)}><span class="lbl">Траты за ${MONTHS[new Date().getMonth()]}</span>
-      <div style="align-self:center"><div class="big"><span data-roll="${thisMonth}" class="month-total"></span> ₴</div><div class="lbl" style="margin-top:6px">≈ ${uah(Math.round(avg / 100) * 100)} в месяц</div></div>
+      <div style="align-self:center"><div class="big"><span data-roll="${thisMonth}" class="month-total"></span> ₴</div><div class="lbl month-avg" style="margin-top:6px">${avgLabel(monthly)}</div></div>
       <svg viewBox="0 0 120 36" style="width:100%;height:36px;overflow:visible" aria-hidden="true"><path class="drawn" d="${spark(monthly, 120, 34)}" fill="none" stroke="var(--ac)" stroke-width="2.6" stroke-linecap="round" pathLength="1" stroke-dasharray="1"/></svg>
     </div>
   </div>
@@ -56,6 +55,13 @@ export function home() {
   <div class="card glass st recent" ${st(5)}>${recentHTML(c)}</div>`;
 }
 
+/** Средние траты в месяц: считаем с первого месяца, где были траты, а не с пустых. */
+export function avgLabel(sums = store.monthly(6).map((b) => b.sum)) {
+  const first = sums.findIndex((x) => x > 0);
+  const avg = first < 0 ? 0 : sums.slice(first).reduce((a, b) => a + b, 0) / (sums.length - first);
+  return `≈ ${uah(Math.round(avg / 100) * 100)} в месяц`;
+}
+
 export function recentHTML(c = store.car()) {
   const recent = store
     .expenses()
@@ -66,7 +72,9 @@ export function recentHTML(c = store.car()) {
   return recent
     .map((e) => {
       const k = CATEGORIES[e.cat];
-      return `<div class="it">${ic(k.icon, k.color)}<div><div class="t">${k.name}</div><div class="lbl">${esc(e.note || '')}</div></div><div class="amt">−${uah(e.amount)}<div class="lbl">${relDay(e.at)}</div></div></div>`;
+      // Свои траты можно открыть и удалить (демо-историю нельзя).
+      const mine = store.isOwn(e.id);
+      return `<div class="it${mine ? ' exp prs' : ''}"${mine ? ` data-exp="${esc(e.id)}" role="button" tabindex="0" aria-label="${esc(`${k.name}, ${uah(e.amount)}`)}"` : ''}>${ic(k.icon, k.color)}<div><div class="t">${k.name}</div>${e.note ? `<div class="lbl">${esc(e.note)}</div>` : ''}</div><div class="amt">−${uah(e.amount)}<div class="lbl">${relDay(e.at)}</div></div></div>`;
     })
     .join('');
 }

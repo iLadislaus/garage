@@ -26,7 +26,10 @@ export function smooth(p) {
   let d = `M${p[0]}`;
   for (let i = 0; i < p.length - 1; i++) {
     const a = p[i - 1] || p[i], b = p[i], c = p[i + 1], e = p[i + 2] || c;
-    d += ` C${[b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6]} ${[c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6]} ${c}`;
+    // Кривая не выходит за значения соседних точек: без «провалов» ниже нуля и ложных пиков.
+    const lo = Math.min(b[1], c[1]), hi = Math.max(b[1], c[1]);
+    const cl = (y) => Math.min(hi, Math.max(lo, y));
+    d += ` C${[b[0] + (c[0] - a[0]) / 6, cl(b[1] + (c[1] - a[1]) / 6)]} ${[c[0] - (e[0] - b[0]) / 6, cl(c[1] - (e[1] - b[1]) / 6)]} ${c}`;
   }
   return d;
 }

@@ -3,7 +3,7 @@
 // Без облака показываем демо-историю трат, с облаком только настоящие траты.
 import { demo } from './demo.js';
 import { DEFAULT_MY_STATIONS } from './stations.js';
-import { push, sync } from './sync.js';
+import { push, sync, pendingBox } from './sync.js';
 
 const PREFS = 'garage:prefs';
 const OWN = 'garage:expenses';
@@ -85,6 +85,17 @@ export const store = {
     while (out.length > 2 && !out[0].sum) out.shift();
     return out;
   },
+  isOwn(id) {
+    return own.some((x) => x.id === id);
+  },
+  removeExpense(id) {
+    const i = own.findIndex((x) => x.id === id);
+    if (i < 0) return null;
+    const [item] = own.splice(i, 1);
+    save(OWN, own);
+    push('del-expense', { id });
+    return item;
+  },
   addExpense(e) {
     const item = { id: 'u' + Date.now().toString(36), carId: this.car().id, at: new Date().toISOString(), ...e };
     // Список держим от новых к старым, трата задним числом встаёт на своё место.
@@ -106,10 +117,22 @@ export const store = {
   },
   /** Принять данные из облака целиком. */
   applyRemote({ cars: rc, expenses: re, prefs: rp }) {
+    const before = JSON.stringify([this.cloud, cars, own, this.prefs]);
     this.cloud = true;
-    if (rc?.length) { cars.splice(0, cars.length, ...rc); save(CARS, cars); }
-    own.splice(0, own.length, ...(re || []));
+    // То, что ещё не дошло до сервера (нет сети, отправка идёт), не теряем.
+    const box = pendingBox();
+    const ids = (kind) => new Set(Object.values(box).filter((x) => x.kind === kind).map((x) => x.item.id));
+    if (rc?.length) {
+      const mine = cars.filter((c) => ids('car').has(c.id));
+      cars.splice(0, cars.length, ...rc.filter((c) => !ids('car').has(c.id)), ...mine);
+      save(CARS, cars);
+    }
+    const pend = ids('expense'), gone = ids('del-expense');
+    const mineE = own.filter((e) => pend.has(e.id));
+    own.splice(0, own.length, ...(re || []).filter((e) => !pend.has(e.id) && !gone.has(e.id)), ...mineE);
+    own.sort((a, b) => b.at.localeCompare(a.at));
     save(OWN, own);
-    if (rp) { Object.assign(this.prefs, rp); save(PREFS, this.prefs); }
+    if (rp && !box.prefs) { Object.assign(this.prefs, rp); save(PREFS, this.prefs); }
+    return before !== JSON.stringify([this.cloud, cars, own, this.prefs]);
   },
 };

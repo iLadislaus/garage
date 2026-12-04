@@ -53,11 +53,16 @@ export async function api(method, path, body) {
 
 const fail = (e) => sync.set(navigator.onLine ? e.code || 'error' : 'offline');
 
+/** Очередь неотправленных изменений: { ключ: { kind, item } }. */
+export const pendingBox = () => ls.get(OUTBOX, {});
+
 /** Поставить изменение в очередь и отправить. */
 export function push(kind, item) {
   if (!sync.account) return;
   const box = ls.get(OUTBOX, {});
   const key = kind === 'prefs' ? 'prefs' : `${kind}:${item.id}`;
+  // Удалили трату, которая ещё не ушла: отправлять её уже не нужно.
+  if (kind === 'del-expense') delete box[`expense:${item.id}`];
   box[key] = { kind, item };
   ls.set(OUTBOX, box);
   clearTimeout(push.t);
@@ -65,15 +70,20 @@ export function push(kind, item) {
 }
 
 let flushing = false;
+let again = false;
 export async function flush() {
-  if (flushing || !sync.account) return;
+  if (!sync.account) return;
+  // Пока идёт отправка, новые изменения ждут и уходят сразу после неё.
+  if (flushing) { again = true; return; }
   flushing = true;
+  again = false;
   try {
     const box = ls.get(OUTBOX, {});
     for (const [key, { kind, item }] of Object.entries(box)) {
       if (kind === 'car') await api('PUT', `/cars/${encodeURIComponent(item.id)}`, item);
       else if (kind === 'expense') await api('PUT', `/expenses/${encodeURIComponent(item.id)}`, item);
       else if (kind === 'prefs') await api('PUT', '/prefs', item);
+      else if (kind === 'del-expense') await api('DELETE', `/expenses/${encodeURIComponent(item.id)}`);
       const now = ls.get(OUTBOX, {});
       if (JSON.stringify(now[key]) === JSON.stringify(box[key])) delete now[key];
       ls.set(OUTBOX, now);
@@ -84,13 +94,14 @@ export async function flush() {
     fail(e);
   } finally {
     flushing = false;
+    if (again) flush();
   }
 }
 
 /**
  * Запуск: узнать, вошёл ли пользователь, и забрать данные гаража.
  * Если в гараже пусто, загрузить туда то, что есть на устройстве.
- * @returns {Promise<boolean>} пришли ли новые данные (нужно перерисовать экран)
+ * @returns {Promise<boolean>} изменились ли данные на телефоне (нужно перерисовать экран)
  */
 export async function start(store) {
   try {
@@ -101,15 +112,16 @@ export async function start(store) {
     sync.members = me.members || [];
     await flush();
     const remote = await api('GET', '/data');
+    let changed;
     if (!remote.cars.length && !remote.expenses.length) {
       await api('POST', '/data', store.snapshot());
-      store.applyRemote(store.snapshot());
+      changed = store.applyRemote(store.snapshot());
     } else {
-      store.applyRemote(remote);
+      changed = store.applyRemote(remote);
     }
     ls.set(SYNCED, new Date().toISOString());
     sync.set('ok');
-    return true;
+    return changed || fresh;
   } catch (e) {
     // Без входа (или сервер без базы) просто работаем на устройстве.
     if (e.code === 'unauthorized' && !sync.account) { sync.set('off'); return false; }

@@ -87,7 +87,9 @@ export const store = {
   },
   addExpense(e) {
     const item = { id: 'u' + Date.now().toString(36), carId: this.car().id, at: new Date().toISOString(), ...e };
-    own.unshift(item);
+    // Список держим от новых к старым, трата задним числом встаёт на своё место.
+    const i = own.findIndex((x) => x.at <= item.at);
+    own.splice(i < 0 ? own.length : i, 0, item);
     save(OWN, own);
     push('expense', item);
     return item;

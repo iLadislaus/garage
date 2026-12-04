@@ -23,6 +23,7 @@ const fresh = () => ({
   wash: new Set([1]), washWhere: '',
   insType: 0,
   comment: '',
+  date: '', // '' = сегодня, иначе YYYY-MM-DD
 });
 let S = fresh();
 
@@ -37,9 +38,21 @@ const planWorks = () => store.car().plan.map((p) => p.name);
 const stationName = () => (S.station === OTHER ? S.stationOther.trim() || OTHER : S.station);
 const amount = () => +S.amt || 0;
 
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 function nowLabel() {
   const d = new Date();
-  return `сегодня, ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+  if (!S.date || S.date === ymd(d)) return `сегодня, ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const y = new Date(d); y.setDate(d.getDate() - 1);
+  if (S.date === ymd(y)) return 'вчера';
+  const [yy, mm, dd] = S.date.split('-').map(Number);
+  return new Date(yy, mm - 1, dd).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', ...(yy !== d.getFullYear() ? { year: 'numeric' } : {}) });
+}
+/** Когда была трата: выбранный день с текущим временем (чтобы порядок за день сохранялся). */
+function atISO() {
+  const now = new Date();
+  if (!S.date) return now.toISOString();
+  const [y, m, d] = S.date.split('-').map(Number);
+  return new Date(y, m - 1, d, now.getHours(), now.getMinutes(), now.getSeconds()).toISOString();
 }
 function subLabel() {
   if (S.cat === 'fuel' && amount() && S.liters) return `${(amount() / S.liters).toFixed(2).replace('.', ',')} ₴ за литр · ${nowLabel()}`;
@@ -87,7 +100,7 @@ function sheetHTML() {
     return `<button type="button" role="radio" aria-checked="${k === S.cat}" class="cat${k === S.cat ? ' on' : ''}" data-cat="${k}">${ic(x.icon, x.color)}${x.name}</button>`;
   }).join('')}</div>
   <div class="amtv" aria-live="polite"><span class="av">${fmt(amount())}</span><span class="cur">₴</span></div>
-  <div class="lbl sub" style="text-align:center">${subLabel()}</div>
+  <label class="when prs"><span class="lbl sub">${subLabel()}</span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><input type="date" data-date value="${S.date || ymd(new Date())}" max="${ymd(new Date())}" aria-label="Дата траты"></label>
   <div class="detw">${detHTML()}</div>
   <div class="keys">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', '⌫'].map((k) => `<button type="button" data-k="${k}" aria-label="${k === '⌫' ? 'Стереть' : k}">${k}</button>`).join('')}</div>
   <button class="save" type="submit"${amount() ? '' : ' disabled'}>Сохранить</button>`;
@@ -169,6 +182,8 @@ export function initAddSheet(app, onSaved) {
   };
 
   sheet.addEventListener('click', (e) => {
+    const di = e.target.closest('[data-date]');
+    if (di) { try { di.showPicker(); } catch {} return; }
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset;
@@ -211,6 +226,13 @@ export function initAddSheet(app, onSaved) {
     }
   });
 
+  sheet.addEventListener('change', (e) => {
+    if (!e.target.matches('[data-date]')) return;
+    const v = e.target.value, today = ymd(new Date());
+    S.date = !v || v >= today ? '' : v;
+    if (!v) e.target.value = today;
+    sheet.querySelector('.sub').textContent = subLabel();
+  });
   sheet.addEventListener('input', (e) => {
     const k = e.target.dataset.in;
     if (k) S[k] = e.target.value;
@@ -234,7 +256,7 @@ export function initAddSheet(app, onSaved) {
     e.preventDefault();
     const v = amount();
     if (!v) return;
-    const item = store.addExpense({ cat: S.cat, amount: v, note: noteFor(), details: detailsFor() });
+    const item = store.addExpense({ cat: S.cat, amount: v, note: noteFor(), details: detailsFor(), at: atISO() });
     close();
     const cat = S.cat;
     S = { ...fresh(), cat, station: S.station, fuel: S.fuel };

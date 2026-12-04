@@ -53,6 +53,7 @@ test('сохранённый регламент Сонаты приводитс�
       { g: 'Двигатель', name: 'Масло и масляный фильтр', every: 10000, unit: 'км', last: 72000 },
       { g: 'Жидкости', name: 'Масло АКПП, проверка', every: 60000, unit: 'км', last: 0 },
       { g: 'Жидкости', name: 'Антифриз', every: 160000, unit: 'км', last: 0 },
+      { g: 'Фильтры', name: 'Топливный фильтр', every: 80000, unit: 'км', last: 0 },
       { g: 'Двигатель', name: 'Ремень навесного оборудования', every: 60000, unit: 'км', last: 78000 },
     ],
   };
@@ -68,6 +69,7 @@ test('сохранённый регламент Сонаты приводитс�
   // Второй раз менять нечего, у новой машины тоже.
   assert.equal(upgradePlan({ ...old, ...up }), null);
   const fresh = planFor({ make: 'Hyundai', model: 'Sonata', year: 2020, km: 0 });
+  assert.ok(!fresh.items.some((p) => p.name === 'Топливный фильтр'));
   assert.equal(upgradePlan({ ...old, plan: fresh.items, planSrc: fresh.src }), null);
   // Старое имя в трате ТО засчитывается новому пункту.
   const p = planWithHistory({ id: 'sonata', plan: up.plan }, [to('2026-01-01T00:00:00Z', 76000, ['Масло АКПП, проверка'])]);

@@ -116,6 +116,30 @@ export const store = {
     push('expense', e);
     return e;
   },
+  /** Показания одометра из трат машины, от старых к новым. */
+  kmReadings(carId) {
+    return own.filter((e) => e.carId === carId && e.details?.km > 0).sort((a, b) => a.at.localeCompare(b.at));
+  },
+  /**
+   * Пробег, указанный в трате: машина получает его, только если он больше записанного.
+   * Когда показаний набралось хотя бы на неделю, уточняем, сколько км в день проезжает машина.
+   */
+  noteKm(carId, km) {
+    const c = cars.find((x) => x.id === carId);
+    if (!c || !(km > 0)) return;
+    const patch = {};
+    if (km > (c.km || 0)) patch.km = km;
+    const r = this.kmReadings(carId);
+    if (r.length >= 2) {
+      const a = r[0], b = r.at(-1);
+      const days = (new Date(b.at) - new Date(a.at)) / 864e5;
+      if (days >= 7 && b.details.km > a.details.km) {
+        const kpd = Math.max(1, Math.round((b.details.km - a.details.km) / days));
+        if (kpd !== c.kmPerDay) patch.kmPerDay = kpd;
+      }
+    }
+    if (Object.keys(patch).length) this.updateCar(carId, patch);
+  },
   addExpense(e) {
     const item = { id: 'u' + Date.now().toString(36), carId: this.car().id, at: new Date().toISOString(), ...e };
     // Список держим от новых к старым, трата задним числом встаёт на своё место.

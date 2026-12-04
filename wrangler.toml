@@ -16,5 +16,9 @@ migrations_dir = "migrations"
 GOOGLE_CLIENT_ID = "282358147632-drk2u4k117bl6860mviscr6btmqb77u7.apps.googleusercontent.com"
 # Откуда ещё можно открывать приложение (сайт на GitHub Pages ходит в этот API).
 ALLOWED_ORIGINS = "https://iladislaus.github.io"
+# Aurum (личные финансы, Supabase): адрес и публичный ключ, тот же, что в коде Aurum. Доступ к данным даёт только
+# секрет связи, который хранится в D1 (таблица aurum_link) после подключения кодом из Aurum.
+AURUM_URL = "https://ozgorwowudjhyvdncilu.supabase.co"
+AURUM_KEY = "sb_publishable__m_20U0l39X58kjoO9RjFw_fTEIu36-"
 
 # Для локальной проверки: .dev.vars с DEV_LOGIN=1 (вход без Google, только на localhost).

@@ -5,6 +5,7 @@ import { nextService, progress, tone } from '../data/plan.js';
 import { ic } from '../ui/icons.js';
 import { fmt, uah, relDay, esc } from '../ui/format.js';
 import { spark } from '../ui/roll.js';
+import { aurumBannerHTML } from '../sheets/aurum.js';
 
 const st = (i) => `style="--i:${i}"`;
 const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
@@ -45,6 +46,7 @@ export function home() {
       <svg viewBox="0 0 120 36" style="width:100%;height:36px;overflow:visible" aria-hidden="true"><path class="drawn" d="${spark(monthly, 120, 34)}" fill="none" stroke="var(--ac)" stroke-width="2.6" stroke-linecap="round" pathLength="1" stroke-dasharray="1"/></svg>
     </div>
   </div>
+  <div class="aurum-slot">${aurumBannerHTML()}</div>
   <div class="sec st" ${st(4)}>Ближайшее</div>
   <div class="card glass st" ${st(4)}>${nearest
     .map((p, i) => `<div class="it">${ic(i === 0 ? 'tool' : i === 1 ? 'gauge' : 'cal', tone(p.q))}

@@ -96,6 +96,15 @@ export const store = {
     push('del-expense', { id });
     return item;
   },
+  /** Поправить свою трату (сумму, подробности) и отправить в облако. */
+  updateExpense(id, patch) {
+    const e = own.find((x) => x.id === id);
+    if (!e) return null;
+    Object.assign(e, patch);
+    save(OWN, own);
+    push('expense', e);
+    return e;
+  },
   addExpense(e) {
     const item = { id: 'u' + Date.now().toString(36), carId: this.car().id, at: new Date().toISOString(), ...e };
     // Список держим от новых к старым, трата задним числом встаёт на своё место.

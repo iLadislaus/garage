@@ -428,3 +428,18 @@ body {
 .ecancel { display: block; margin: 14px auto 4px; font-size: 16px; }
 .it.exp { cursor: pointer; }
 .it.exp:active { opacity: .6; }
+
+/* Aurum: заправки из операций */
+.aurum-banner { margin-bottom: 14px; }
+.aurum-banner .it { padding: 2px 0; }
+.aurum-code { margin: 10px 0 8px; }
+.acard { margin: 10px 0; padding: 14px 16px; border-radius: 24px; background: var(--fill); transition: opacity .25s, transform .25s; }
+.acard.gone { opacity: 0; transform: scale(.96); }
+.ahd { display: flex; align-items: center; gap: 4px; font-size: 17px; }
+.ahd .stb { margin-left: 0; }
+.aamt { margin-left: auto; font-weight: 800; font-size: 20px; letter-spacing: -.02em; }
+.anote { margin-top: 6px; }
+.anote.warn { color: var(--warn); }
+.acard .rowl { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+.abtn { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+.abtn .btn { background: var(--ac); color: #fff; }

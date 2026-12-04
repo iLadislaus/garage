@@ -4,6 +4,7 @@ import { CATALOG, badge } from '../data/stations.js';
 import { ic, I } from '../ui/icons.js';
 import { fmt, esc } from '../ui/format.js';
 import { sync, API, APP_URL } from '../data/sync.js';
+import { aurumCardHTML } from '../sheets/aurum.js';
 
 const st = (i) => `style="--i:${i}"`;
 const THEMES = ['auto', 'light', 'dark'];
@@ -28,6 +29,7 @@ export function me() {
   ${inviteHTML()}
   <div class="sec st" ${st(2)}>Аккаунт и общий гараж</div>
   <div class="card glass st sync-card" ${st(2)}>${syncHTML()}</div>
+  ${sync.account ? `<div class="sec st" ${st(2)}>Aurum</div><div class="card glass st aurum-card" ${st(2)}>${aurumCardHTML()}</div>` : ''}
   <div class="sec st" ${st(2)}>Уведомления</div>
   <div class="card glass st" ${st(2)}>${NOTIFY.map(([k, t, icon, col]) => `<div class="set"><span class="k">${ic(icon, col)}${t}</span><button type="button" class="tg${n[k] ? ' on' : ''}" data-tg="${k}" role="switch" aria-checked="${!!n[k]}" aria-label="${t}"></button></div>`).join('')}
     <div class="lbl" style="padding-top:8px">Push на iPhone заработают, когда приложение будет на экране «Домой» (iOS 16.4+). Подключим следующим шагом.</div></div>

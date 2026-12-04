@@ -1,12 +1,14 @@
 import { store } from '../data/store.js';
 import { carImage } from '../cars/carImage.js';
-import { nextService, progress, tone } from '../data/plan.js';
+import { nextService, progress, tone, worksWithoutKm } from '../data/plan.js';
 import { I } from '../ui/icons.js';
-import { fmt, esc } from '../ui/format.js';
+import { fmt, esc, relDay } from '../ui/format.js';
+import { kmNum } from '../ui/kmfield.js';
 
 const st = (i) => `style="--i:${i}"`;
 
-function carCard(c) {
+function carCard(c0) {
+  const c = store.withPlan(c0);
   const ns = nextService(c);
   const left = ns.atKm - c.km;
   const late = left < 0;
@@ -22,10 +24,13 @@ function carCard(c) {
   </div>`;
 }
 
-export function planHTML(c) {
+export function planHTML(c0) {
+  const c = store.withPlan(c0);
   let g = '';
   const belts = c.plan.filter((p) => /Ремень/.test(p.name)).length;
-  return `<div class="srcl"><div><b>${c.plan.length} работ${belts ? ` · ремней навесного: ${belts}` : ''}</b>${esc(c.planSrc || '')}</div></div>
+  const noKm = worksWithoutKm(c, store.expenses()).filter((e) => store.isOwn(e.id));
+  return `<div class="srcl"><div><b>${c.plan.length} работ${belts ? ` · ремней: ${belts}` : ''}</b>${esc(c.planSrc || '')}</div></div>
+  ${noKm.map((e) => `<button type="button" class="nokm prs" data-exp="${esc(e.id)}"><b>ТО ${esc(relDay(e.at))} без пробега</b><span class="lbl">${esc(e.details.works.join(', '))}</span><span class="lbl go">Указать пробег ›</span></button>`).join('')}
   <div class="tl">${c.plan
     .map((p, i) => {
       const r = progress(c, p);
@@ -35,7 +40,9 @@ export function planHTML(c) {
         <div class="lbl">каждые ${fmt(p.every)} ${p.unit} · ${r.q >= 1 ? 'пора менять' : `осталось ${fmt(r.left)} ${r.unit}`}</div>
         <div class="bar"><i style="--i:${i % 6};width:${Math.min(100, Math.max(0, r.q * 100))}%;background:${tone(r.q)}"></i></div></div>
         <b>${Math.max(0, Math.round(r.q * 100))}%</b>
-        <div class="done"><button type="button" class="mini-btn" data-act="plan-done" data-i="${i}">Сделано на ${fmt(c.km)} км</button>${p.set ? ` <button type="button" class="mini-btn alt" data-act="plan-done" data-i="${i}" data-set="${esc(p.set)}">Заменены оба ремня</button>` : ''}</div>
+        <div class="done">${p.unit === 'км' ? `<label class="kmf donekm"><span class="lbl">Сделано на</span><input data-donekm="${i}" inputmode="numeric" enterkeyhint="done" maxlength="9" value="${fmt(c.km || 0)}" aria-label="Пробег, на котором сделано" autocomplete="off"><span class="lbl">км</span></label>` : ''}
+          <div class="donebtns"><button type="button" class="mini-btn" data-act="plan-done" data-i="${i}">${p.unit === 'км' ? 'Отметить' : 'Сделано сегодня'}</button>${p.set ? `<button type="button" class="mini-btn alt" data-act="plan-done" data-i="${i}" data-set="${esc(p.set)}">Заменены оба ремня</button>` : ''}</div>
+          ${p.last ? `<div class="lbl donelast">Последний раз: ${p.unit === 'км' ? `${fmt(p.last)} км` : new Date(p.last).toLocaleDateString('ru-RU')}</div>` : ''}</div>
       </div>`;
     })
     .join('')}</div>`;
@@ -89,10 +96,16 @@ export function mountGarage(s, { onCarChange, onKm }) {
       // «Заменены оба ремня»: отметка на все пункты из одного набора (ремни меняют вместе).
       const set = done.dataset.set;
       const hit = (p, i) => i === +done.dataset.i || (set && p.set === set);
-      const plan = c.plan.map((p, i) => (hit(p, i) ? { ...p, last: p.unit === 'мес' ? new Date().toISOString() : c.km } : p));
+      // Пробег можно поправить: работу сделали раньше, на меньшем пробеге.
+      const inp = done.closest('.done').querySelector('[data-donekm]');
+      const at = inp ? kmNum(inp.value) : c.km;
+      if (inp && !(at > 0)) return inp.focus();
+      const plan = c.plan.map((p, i) => (hit(p, i) ? { ...p, last: p.unit === 'мес' ? new Date().toISOString() : at } : p));
       store.updateCar(c.id, { plan });
+      if (at > (c.km || 0)) store.updateCar(c.id, { km: at });
       return refreshPlan(s);
     }
+    if (e.target.closest('.done')) return;
     const it = e.target.closest('.tl .it');
     if (it) {
       const open = !it.classList.contains('open');
@@ -101,7 +114,13 @@ export function mountGarage(s, { onCarChange, onKm }) {
       it.setAttribute('aria-expanded', String(open));
     }
   });
+  s.addEventListener('input', (e) => {
+    if (!e.target.dataset.donekm) return;
+    const n = kmNum(e.target.value);
+    e.target.value = n ? fmt(n) : '';
+  });
   s.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.dataset.donekm) { e.preventDefault(); e.target.blur(); return; }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.tl .it')) { e.preventDefault(); e.target.click(); }
   });
 }

@@ -5,14 +5,15 @@ export const fmt = (n) => nf.format(Math.round(n)).replace(/ | /g, ' ');
 export const uah = (n) => `${fmt(n)} ₴`;
 
 const MON = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-/** «сегодня», «вчера», «28 ноя» */
+/** «сегодня», «вчера», «28 ноя», «24 дек 2025» */
 export function relDay(iso, now = new Date()) {
   const d = new Date(iso);
   const day = (x) => Math.floor(new Date(x.getFullYear(), x.getMonth(), x.getDate()) / 864e5);
   const diff = day(now) - day(d);
   if (diff === 0) return 'сегодня';
   if (diff === 1) return 'вчера';
-  return `${d.getDate()} ${MON[d.getMonth()]}`;
+  // Прошлые годы с годом, чтобы «24 дек» прошлого года не выглядело будущим.
+  return `${d.getDate()} ${MON[d.getMonth()]}${d.getFullYear() !== now.getFullYear() ? ` ${d.getFullYear()}` : ''}`;
 }
 
 export const esc = (s) =>

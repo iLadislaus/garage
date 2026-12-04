@@ -68,6 +68,44 @@ export function upgradePlan(car) {
   return out;
 }
 
+/** Старое имя пункта → новые (у Сонаты «ремень навесного» стал двумя ремнями). */
+const ALIASES = { 'Ремень навесного оборудования': [BELT_MAIN, BELT_PUMP] };
+
+/**
+ * Регламент с учётом записанных ТО: у каждого пункта «последний раз» = самая поздняя отметка
+ * из двух источников: кнопка «Сделано» (хранится в плане) и траты ТО с этой работой и пробегом.
+ * План в машине не меняем, поэтому правка или удаление траты сразу пересчитывает регламент.
+ * @param {object} car
+ * @param {object[]} expenses траты (любые; берём ТО этой машины)
+ */
+export function planWithHistory(car, expenses = []) {
+  const plan = car.plan || [];
+  const best = new Map(); // имя пункта → { km, at }
+  for (const e of expenses) {
+    if (e.carId !== car.id || e.cat !== 'service') continue;
+    const km = +e.details?.km || 0;
+    for (const w of e.details?.works || []) {
+      for (const name of ALIASES[w] || [w]) {
+        const b = best.get(name) || { km: 0, at: '' };
+        if (km > b.km) b.km = km;
+        if (e.at > b.at) b.at = e.at;
+        best.set(name, b);
+      }
+    }
+  }
+  return plan.map((p) => {
+    const b = best.get(p.name);
+    if (!b) return p;
+    if (p.unit === 'мес') return b.at && (!p.last || b.at > p.last) ? { ...p, last: b.at } : p;
+    return b.km > (p.last || 0) ? { ...p, last: b.km } : p;
+  });
+}
+
+/** Пункты регламента, отмеченные в тратах ТО без пробега: их нельзя учесть, пока не указан пробег. */
+export function worksWithoutKm(car, expenses = []) {
+  return expenses.filter((e) => e.carId === car.id && e.cat === 'service' && e.details?.works?.length && !(e.details?.km > 0));
+}
+
 /** { q: доля интервала (1 = пора), left: остаток, unit } */
 export function progress(car, p) {
   if (p.unit === 'мес') {

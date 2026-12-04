@@ -241,8 +241,9 @@ async function aurumAct(act) {
 /* записанную трату можно открыть и удалить */
 const expSheet = initExpenseSheet(app, (item) => {
   island(esc(CATEGORIES[item.cat].name), `Трата −${uah(item.amount)} удалена`, true);
+  if (item.cat === 'service') return show(tab, { hop: false });
   refreshHome();
-});
+}, (exp) => addSheet.open(exp));
 /** Обновить суммы и список трат на «Общем», не перерисовывая экран. */
 function refreshHome() {
   const s = view.querySelector('.scr:not(.out)');
@@ -332,9 +333,11 @@ sync.onChange(() => {
 });
 
 /* после сохранения траты: «остров» и обновление «Общего» на месте */
-initAddSheet(app, (item) => {
+const addSheet = initAddSheet(app, (item, edited) => {
   const k = CATEGORIES[item.cat];
-  island(esc(item.note ? `${k.name} · ${item.note}` : k.name), `−${uah(item.amount)} записано`, true);
+  island(esc(item.note ? `${k.name} · ${item.note}` : k.name), edited ? 'Изменения сохранены' : `−${uah(item.amount)} записано`, true);
+  // ТО меняет регламент: «Общее» и «Гараж» перерисовываем целиком.
+  if (item.cat === 'service') return tab === 1 ? show(1, { hop: false }) : show(0, { hop: tab !== 0 });
   if (tab !== 0) return show(0);
   refreshHome();
 });
@@ -362,6 +365,27 @@ function pull() {
 }
 document.addEventListener('visibilitychange', pull);
 setInterval(pull, 60000);
+
+/* новая версия на сайте: перезагружаемся сами, когда на экране ничего не открыто
+   (приложение с экрана «Домой» на iPhone может жить в памяти часами и показывать старую версию) */
+let freshAt = 0;
+async function checkVersion() {
+  if (!import.meta.env.PROD || document.hidden || Date.now() - freshAt < 30000) return;
+  freshAt = Date.now();
+  try {
+    const r = await fetch(`${import.meta.env.BASE_URL}version.json?t=${Date.now()}`, { cache: 'no-store' });
+    const { build } = await r.json();
+    if (!build || build === __BUILD__) return;
+    if (document.querySelector('.onb') || app.classList.contains('modal') || app.classList.contains('addopen') || document.querySelector('.sheet.open, .sheet[aria-hidden="false"]')) {
+      freshAt = 0; // лист открыт: проверим ещё раз позже
+      return;
+    }
+    location.reload();
+  } catch {}
+}
+document.addEventListener('visibilitychange', checkVersion);
+setInterval(checkVersion, 60000);
+checkVersion();
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});

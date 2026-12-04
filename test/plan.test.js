@@ -1,0 +1,46 @@
+// Регламент учитывает записанные ТО: пробег из траты становится «последним разом» пункта.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { planWithHistory, worksWithoutKm, nextService } from '../src/data/plan.js';
+
+const car = {
+  id: 'sonata', km: 79198,
+  plan: [
+    { g: 'Двигатель', name: 'Масло и масляный фильтр', every: 10000, unit: 'км', last: 0 },
+    { g: 'Двигатель', name: 'Ремень приводной основной (6PK1080)', every: 60000, unit: 'км', last: 0, set: 'belts' },
+    { g: 'Двигатель', name: 'Ремень помпы (3PK771)', every: 60000, unit: 'км', last: 0, set: 'belts' },
+    { g: 'Жидкости', name: 'Тормозная жидкость', every: 40000, unit: 'км', last: 50000 },
+  ],
+};
+const to = (at, km, works, carId = 'sonata') => ({ id: at, carId, cat: 'service', at, details: { works, km } });
+
+test('пробег из ТО становится последним разом, выигрывает самый поздний', () => {
+  const p = planWithHistory(car, [
+    to('2026-09-09T10:00:00Z', 72000, ['Масло и масляный фильтр']),
+    to('2025-12-24T10:00:00Z', 61000, ['Масло и масляный фильтр', 'Тормозная жидкость']),
+  ]);
+  assert.equal(p[0].last, 72000);
+  assert.equal(p[3].last, 61000);
+  assert.equal(nextService({ ...car, plan: p }).atKm, 82000);
+});
+
+test('отметка «Сделано» новее траты остаётся, чужая машина и не-ТО не учитываются', () => {
+  const p = planWithHistory(car, [
+    to('2026-01-01T00:00:00Z', 45000, ['Тормозная жидкость']),
+    to('2026-01-01T00:00:00Z', 78000, ['Масло и масляный фильтр'], 'other'),
+    { ...to('2026-01-01T00:00:00Z', 78000, ['Масло и масляный фильтр']), cat: 'repair' },
+  ]);
+  assert.equal(p[3].last, 50000);
+  assert.equal(p[0].last, 0);
+});
+
+test('старый «ремень навесного» в трате отмечает оба ремня', () => {
+  const p = planWithHistory(car, [to('2026-01-01T00:00:00Z', 70000, ['Ремень навесного оборудования'])]);
+  assert.equal(p[1].last, 70000);
+  assert.equal(p[2].last, 70000);
+});
+
+test('ТО без пробега находим, чтобы попросить его указать', () => {
+  const list = [to('a', 0, ['Масло и масляный фильтр']), to('b', 70000, ['Антифриз'])];
+  assert.deepEqual(worksWithoutKm(car, list).map((e) => e.id), ['a']);
+});

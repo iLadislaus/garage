@@ -110,9 +110,14 @@ body {
 .wg .card { margin: 0; aspect-ratio: 1; display: grid; grid-template-rows: auto 1fr auto; padding: 16px; }
 .wg .card .lbl { line-height: 1.3; }
 .ringw { position: relative; display: grid; place-items: center; }
-.ringw svg { width: min(104px, 100%); height: auto; }
-.ringw .rc { position: absolute; text-align: center; line-height: 1.1; }
-.ringw .rc b { font-size: 20px; letter-spacing: -.03em; }
+.ringw svg { width: min(112px, 100%); height: auto; overflow: visible; }
+.ringw .rc { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1; }
+.ringw .rc b { font-size: 24px; font-weight: 750; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.ringw .rc b.sm { font-size: 19px; }
+.ringw .rc .lbl { margin-top: 3px; font-size: 11px; }
+.tocard.late .arc { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--bad) 55%, transparent)); }
+.tocard.late .rc b { color: var(--bad); }
+.tolate { justify-self: center; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); font-weight: 650; font-size: 13px; }
 .arc { transition: stroke-dashoffset 1.4s cubic-bezier(.2,.9,.2,1) .2s; }
 .drawn { animation: draw 1.4s .3s cubic-bezier(.3,.8,.3,1) both; }
 @keyframes draw { from { stroke-dashoffset: 1; } }
@@ -247,7 +252,11 @@ body {
 .tl .it::before { content: ""; position: absolute; left: -23px; top: 15px; width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 25%, transparent); }
 .tl .it b { font-size: 15px; }
 .tl .done { grid-column: 1 / -1; display: none; margin-top: 4px; }
-.tl .it.open .done { display: block; }
+.tl .it.open .done { display: block; cursor: default; }
+.tl .donekm { margin: 6px 0 8px; }
+.donebtns { display: flex; flex-wrap: wrap; gap: 6px; }
+.donebtns .mini-btn.alt { margin-left: 0; }
+.donelast { margin-top: 8px; }
 .grp { font-size: 13px; font-weight: 700; color: var(--mut); margin: 14px 0 0; }
 .tl .grp:first-child { margin-top: 0; }
 .mini-btn { border: 0; border-radius: 999px; padding: 8px 14px; background: var(--ac); color: #fff; font-family: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
@@ -452,7 +461,11 @@ body {
 .ehd b { display: block; font-size: 20px; letter-spacing: -.02em; }
 .ehd .lbl { display: block; }
 .enote { font-weight: 600; font-size: 15px; line-height: 1.35; }
-.save.del { background: var(--bad); box-shadow: 0 10px 24px -10px var(--bad); margin-top: 16px; }
+.save.del { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); box-shadow: none; margin-top: 10px; }
+.esheet .save[data-act="edit"] { margin-top: 18px; }
+.enokm { display: grid; gap: 4px; margin-top: 14px; padding: 12px 14px; border-radius: 18px; background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.enokm b { color: var(--warn); font-size: 15px; }
+.enokm .lbl { margin: 0; line-height: 1.35; }
 .ecancel { display: block; margin: 14px auto 4px; font-size: 16px; }
 .it.exp { cursor: pointer; }
 .it.exp:active { opacity: .6; }
@@ -478,3 +491,9 @@ body {
 /* ряд категорий прокручивается вбок: край растворяется, а не обрезается */
 .xsheet .cats { -webkit-mask: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 34px), transparent); mask: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 34px), transparent); }
 .mini-btn.alt { background: var(--fill); color: var(--ink); margin-left: 6px; }
+
+/* ТО без пробега: регламент их не учитывает, просим указать */
+.nokm { all: unset; box-sizing: border-box; display: grid; gap: 3px; width: 100%; margin: 4px 0 12px; padding: 12px 14px; border-radius: 18px; background: color-mix(in srgb, var(--warn) 14%, transparent); cursor: pointer; }
+.nokm b { color: var(--warn); font-size: 15px; }
+.nokm .lbl { margin: 0; line-height: 1.35; }
+.nokm .go { color: var(--ac); font-weight: 600; }

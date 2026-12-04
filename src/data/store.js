@@ -4,7 +4,7 @@
 import { demo } from './demo.js';
 import { DEFAULT_MY_STATIONS } from './stations.js';
 import { push, sync, pendingBox } from './sync.js';
-import { upgradePlan } from './plan.js';
+import { upgradePlan, planWithHistory } from './plan.js';
 
 const PREFS = 'garage:prefs';
 const OWN = 'garage:expenses';
@@ -40,6 +40,10 @@ export const store = {
   cloud: Boolean(sync.account),
   car() {
     return cars.find((c) => c.id === this.prefs.carId) || cars[0];
+  },
+  /** Машина с регламентом, где учтены записанные ТО (для показа; в базе план не меняется). */
+  withPlan(c = this.car()) {
+    return c ? { ...c, plan: planWithHistory(c, own) } : c;
   },
   selectCar(id) {
     this.savePrefs({ carId: id });
@@ -112,6 +116,7 @@ export const store = {
     const e = own.find((x) => x.id === id);
     if (!e) return null;
     Object.assign(e, patch);
+    own.sort((a, b) => b.at.localeCompare(a.at));
     save(OWN, own);
     push('expense', e);
     return e;

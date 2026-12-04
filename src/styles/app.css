@@ -313,3 +313,7 @@ body {
 .azr.on .ck2 { background: var(--ac); border-color: var(--ac); color: #fff; animation: pop .35s cubic-bezier(.3,1.8,.5,1); }
 .azg .azadd .btn { background: var(--fill); }
 .azg .azadd input { all: unset; box-sizing: border-box; flex: 1 1 0; width: 0; padding: 12px 14px; border-radius: 14px; background: var(--fill); font-family: inherit; font-weight: 500; font-size: 16px; color: var(--ink); -webkit-user-select: text; user-select: text; }
+
+.sdot { flex: none; width: 10px; height: 10px; border-radius: 50%; font-style: normal; }
+.sync-card .set .link { padding: 4px 0; }
+.tsheet .big-in { font: 700 22px ui-monospace, Menlo, monospace; letter-spacing: .08em; }

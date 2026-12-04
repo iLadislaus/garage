@@ -1,7 +1,9 @@
-// Хранилище. Сейчас: демо-данные + свои траты и настройки в localStorage этого устройства.
-// Дальше: синхронизация с API (/api/*) и базой D1 «garage».
+// Хранилище. Данные всегда лежат в localStorage этого устройства;
+// если введён код доступа, они синхронизируются с базой D1 «garage» через /api (см. sync.js).
+// Без облака показываем демо-историю трат, с облаком только настоящие траты.
 import { demo } from './demo.js';
 import { DEFAULT_MY_STATIONS } from './stations.js';
+import { push, sync } from './sync.js';
 
 const PREFS = 'garage:prefs';
 const OWN = 'garage:expenses';
@@ -15,11 +17,16 @@ const save = (k, v) => {
 
 const own = load(OWN, []);
 const cars = load(CARS, null) || demo.cars;
+// Локальные (только на этом устройстве) настройки, в облако не уходят.
+const LOCAL_PREFS = ['carId', 'theme'];
+const sharedPrefs = (p) => Object.fromEntries(Object.entries(p).filter(([k]) => !LOCAL_PREFS.includes(k)));
 
 export const store = {
   data: demo,
   prefs: { carId: 'sonata', theme: 'auto', myStations: DEFAULT_MY_STATIONS, washCustom: [], ...load(PREFS, {}) },
   cars,
+  // С кодом доступа показываем только настоящие траты, даже если сеть пока недоступна.
+  cloud: Boolean(sync.token),
   car() {
     return cars.find((c) => c.id === this.prefs.carId) || cars[0];
   },
@@ -30,6 +37,7 @@ export const store = {
     const item = { id: 'c' + Date.now().toString(36), ...car };
     cars.push(item);
     save(CARS, cars);
+    push('car', item);
     this.selectCar(item.id);
     return item;
   },
@@ -38,10 +46,11 @@ export const store = {
     if (!c) return;
     Object.assign(c, patch);
     save(CARS, cars);
+    push('car', c);
     return c;
   },
   expenses() {
-    return [...own, ...this.data.expenses];
+    return this.cloud ? own : [...own, ...this.data.expenses];
   },
   /** Траты текущей машины по месяцам: последние n, от старого к новому. */
   monthly(n = 6, carId = this.car().id) {
@@ -80,10 +89,25 @@ export const store = {
     const item = { id: 'u' + Date.now().toString(36), carId: this.car().id, at: new Date().toISOString(), ...e };
     own.unshift(item);
     save(OWN, own);
+    push('expense', item);
     return item;
   },
   savePrefs(patch) {
     Object.assign(this.prefs, patch);
     save(PREFS, this.prefs);
+    if (Object.keys(patch).some((k) => !LOCAL_PREFS.includes(k))) push('prefs', sharedPrefs(this.prefs));
+  },
+
+  /** Всё, что есть на устройстве, для первой загрузки в облако (демо-историю не отправляем). */
+  snapshot() {
+    return { cars, expenses: own, prefs: sharedPrefs(this.prefs) };
+  },
+  /** Принять данные из облака целиком. */
+  applyRemote({ cars: rc, expenses: re, prefs: rp }) {
+    this.cloud = true;
+    if (rc?.length) { cars.splice(0, cars.length, ...rc); save(CARS, cars); }
+    own.splice(0, own.length, ...(re || []));
+    save(OWN, own);
+    if (rp) { Object.assign(this.prefs, rp); save(PREFS, this.prefs); }
   },
 };

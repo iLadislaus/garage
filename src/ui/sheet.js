@@ -20,7 +20,12 @@ export function closeSheet(el) {
   el.classList.remove('open');
   el.setAttribute('aria-hidden', 'true');
   if (el.contains(document.activeElement)) document.activeElement.blur();
-  if (!open.size) app.classList.remove('modal');
+  if (!open.size) {
+    app.classList.remove('modal');
+    // фокус в поле мог прокрутить оболочку, возвращаем на место
+    app.scrollTop = 0;
+    scrollTo(0, 0);
+  }
   el.dispatchEvent(new Event('sheetclose'));
 }
 

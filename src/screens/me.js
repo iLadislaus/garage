@@ -3,6 +3,7 @@ import { CATEGORIES } from '../data/categories.js';
 import { CATALOG, badge } from '../data/stations.js';
 import { ic, I } from '../ui/icons.js';
 import { fmt, esc } from '../ui/format.js';
+import { sync } from '../data/sync.js';
 
 const st = (i) => `style="--i:${i}"`;
 const THEMES = ['auto', 'light', 'dark'];
@@ -23,6 +24,8 @@ export function me() {
   const ti = THEMES.indexOf(store.prefs.theme);
   return `<div class="ttl st" ${st(0)}><h1>Я</h1></div>
   <div class="card glass st prof" ${st(1)}><div class="ava">${esc(name[0])}</div><div><b style="font-size:20px;letter-spacing:-.02em">${esc(name)}</b><div class="lbl">${cars.length} авто · ${fmt(cars.reduce((a, c) => a + c.km, 0))} км на учёте</div></div></div>
+  <div class="sec st" ${st(2)}>Облако</div>
+  <div class="card glass st sync-card" ${st(2)}>${syncHTML()}</div>
   <div class="sec st" ${st(2)}>Уведомления</div>
   <div class="card glass st" ${st(2)}>${NOTIFY.map(([k, t, icon, col]) => `<div class="set"><span class="k">${ic(icon, col)}${t}</span><button type="button" class="tg${n[k] ? ' on' : ''}" data-tg="${k}" role="switch" aria-checked="${!!n[k]}" aria-label="${t}"></button></div>`).join('')}
     <div class="lbl" style="padding-top:8px">Push на iPhone заработают, когда приложение будет на экране «Домой» (iOS 16.4+). Подключим следующим шагом.</div></div>
@@ -35,6 +38,25 @@ export function me() {
     <div class="set"><span class="k">${ic('uah', '#34c759')}Валюта</span><span class="chev">₴ UAH</span></div>
     <div class="set prs" data-act="csv" role="button" tabindex="0"><span class="k">${ic('doc', '#0a84ff')}Экспорт трат в CSV</span><span class="chev">›</span></div>
   </div>`;
+}
+
+/* ---------- синхронизация ---------- */
+const SYNC_TEXT = {
+  off: ['Только на этом телефоне', 'Введите код доступа, чтобы хранить траты в базе и видеть их на всех устройствах.', 'var(--mut)'],
+  ok: ['Синхронизировано', '', 'var(--ok)'],
+  offline: ['Нет сети', 'Изменения сохранены на телефоне и уйдут, когда появится интернет.', 'var(--warn)'],
+  error: ['Сервер не ответил', 'Изменения сохранены на телефоне, попробуем ещё раз.', 'var(--warn)'],
+  unauthorized: ['Неверный код доступа', 'Проверьте код и введите его заново.', 'var(--bad)'],
+  not_configured: ['Сервер не настроен', 'В Cloudflare не задан код доступа или база.', 'var(--bad)'],
+};
+
+export function syncHTML() {
+  const [t, sub, col] = SYNC_TEXT[sync.status] || SYNC_TEXT.off;
+  const last = sync.lastSync ? new Date(sync.lastSync) : null;
+  const when = last ? `последний раз ${last.toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : '';
+  const pend = sync.pending ? `ждут отправки: ${sync.pending}` : '';
+  return `<div class="set"><span class="k">${ic('cloud', '#0a84ff')}<span><b style="font-weight:600">${t}</b><span class="lbl" style="display:block">${[sub, sync.token ? when : '', pend].filter(Boolean).join(' · ')}</span></span></span><i class="sdot" style="background:${col}"></i></div>
+    <div class="set"><button type="button" class="link" data-act="token">${sync.token ? 'Изменить код доступа' : 'Ввести код доступа'}</button>${sync.token ? '<button type="button" class="link" data-act="sync-now">Обновить</button>' : ''}</div>`;
 }
 
 /* ---------- каталог АЗС ---------- */
@@ -87,7 +109,7 @@ function exportCsv() {
 }
 
 /** Поведение экрана «Я». */
-export function mountMe(s, { app, applyTheme, island, rerender }) {
+export function mountMe(s, { app, applyTheme, island, rerender, openToken, syncNow }) {
   const az = app.querySelector('.azs');
 
   const renderList = () => {
@@ -137,6 +159,8 @@ export function mountMe(s, { app, applyTheme, island, rerender }) {
     }
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'azs') openAzs();
+    if (act === 'token') openToken();
+    if (act === 'sync-now') syncNow();
     if (act === 'csv') {
       const n = exportCsv();
       island('Экспорт в CSV', `${n} трат сохранено в файл`, true);

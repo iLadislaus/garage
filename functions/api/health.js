@@ -1,4 +1,4 @@
-// GET /api/health: проверка, что API живо и видит базу.
+// GET /api/health: проверка, что API живо, видит базу и код доступа задан.
 export async function onRequestGet({ env }) {
-  return Response.json({ ok: true, db: Boolean(env.DB), version: '0.1.0' });
+  return Response.json({ ok: true, db: Boolean(env.DB), configured: Boolean(env.GARAGE_TOKEN), version: '0.2.0' });
 }

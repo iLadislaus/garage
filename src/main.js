@@ -9,6 +9,9 @@ import { garage, mountGarage } from './screens/garage.js';
 import { stats, mountStats } from './screens/stats.js';
 import { me, mountMe } from './screens/me.js';
 import { initSheets } from './ui/sheet.js';
+import { initToken } from './sheets/token.js';
+import { sync, start as startSync } from './data/sync.js';
+import { syncHTML } from './screens/me.js';
 import { fmt } from './ui/format.js';
 import { CATEGORIES } from './data/categories.js';
 import { uah, esc } from './ui/format.js';
@@ -31,6 +34,7 @@ app.innerHTML = `<div class="wall" aria-hidden="true"><i class="o1"></i><i class
   <form class="sheet xsheet glass strong" aria-labelledby="addttl" novalidate></form>
   <form class="sheet vsheet glass strong" aria-labelledby="vinttl" novalidate></form>
   <form class="sheet ksheet glass strong" aria-label="Пробег" novalidate></form>
+  <form class="sheet tsheet glass strong" aria-label="Код доступа" novalidate></form>
   <div class="nc azs" role="dialog" aria-label="Каталог АЗС" aria-hidden="true"></div>`;
 
 // Преломление стекла через SVG-фильтр работает только в Chrome; в Safari остаётся обычное размытие.
@@ -104,7 +108,7 @@ function show(i, { hop = true } = {}) {
   tab = i;
   mount(s);
   if (i === 2) mountStats(s);
-  if (i === 3) mountMe(s, { app, applyTheme, island, rerender: () => show(3, { hop: false }) });
+  if (i === 3) mountMe(s, { app, applyTheme, island, rerender: () => show(3, { hop: false }), openToken: () => token.open(), syncNow: () => runSync(true) });
   if (i === 1) mountGarage(s, { onCarChange: applyCar, onKm: (id) => mileage.open(id) });
   $$('.tabbar button').forEach((b, j) => {
     b.classList.toggle('on', j === i);
@@ -185,6 +189,30 @@ view.addEventListener('click', (e) => {
   if (e.target.closest('[data-act="vin"]')) addCar.open();
 });
 
+/* облако: код доступа и синхронизация */
+async function runSync(announce) {
+  const changed = await startSync(store);
+  if (changed) {
+    applyCar();
+    applyTheme();
+    show(tab, { hop: false });
+  }
+  if (announce) {
+    if (sync.status === 'ok') island('Облако', 'Данные синхронизированы', true);
+    else if (sync.status === 'unauthorized') island('Облако', 'Неверный код доступа');
+    else if (sync.status !== 'off') island('Облако', 'Пока не получилось, данные на телефоне');
+  }
+}
+const token = initToken(app, (on) => {
+  store.cloud = on;
+  if (on) runSync(true);
+  else show(tab, { hop: false });
+});
+sync.onChange(() => {
+  const c = view.querySelector('.scr:not(.out) .sync-card');
+  if (c) c.innerHTML = syncHTML();
+});
+
 /* после сохранения траты: «остров» и обновление «Общего» на месте */
 initAddSheet(app, (item) => {
   const k = CATEGORIES[item.cat];
@@ -201,6 +229,7 @@ applyTheme();
 applyCar();
 show(Math.min(3, Math.max(0, +location.hash.slice(1) || 0)), { hop: false });
 addEventListener('resize', () => lensTo(tab, false));
+runSync(false);
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});

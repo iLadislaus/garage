@@ -29,6 +29,16 @@ body {
   -webkit-user-select: none; user-select: none; transition: background .6s, color .4s;
 }
 #app { position: fixed; inset: 0; isolation: isolate; max-width: 520px; margin: 0 auto; overflow: hidden; overflow: clip; }
+/* iOS, приложение с экрана «Домой»: высота окна по 100%/dvh короче экрана, и внизу остаётся пустая полоса.
+   Высота по lvh настоящая, к ней привязываем приложение (так же сделано в Aurum). */
+@media (display-mode: standalone) {
+  @supports (height: 100lvh) {
+    html, body { height: 100lvh; }
+    body { position: relative; }
+    #app { position: absolute; inset: auto; left: 0; right: 0; top: 0; height: 100lvh; }
+    .onb { position: absolute; inset: auto; left: 0; right: 0; top: 0; height: 100lvh; }
+  }
+}
 
 /* обои, тонированные под машину */
 .wall { position: absolute; inset: 0; overflow: hidden; z-index: 0; background: var(--bgb); transition: background .6s; }
@@ -121,7 +131,7 @@ body {
 .empty b { display: block; font-size: 20px; letter-spacing: -.02em; margin-bottom: 4px; }
 
 /* док */
-.dock { position: absolute; z-index: 20; left: 16px; right: 16px; bottom: max(14px, calc(var(--sab) + 4px)); display: flex; gap: 10px; align-items: center; }
+.dock { position: absolute; z-index: 20; left: 16px; right: 16px; bottom: max(12px, calc(var(--sab) - 12px)); display: flex; gap: 10px; align-items: center; }
 .tabbar { flex: 1; height: 64px; border-radius: 999px; display: grid; grid-template-columns: repeat(4,1fr); padding: 4px; touch-action: none; }
 .tabbar button { position: relative; z-index: 2; border: 0; background: none; color: var(--ink); display: grid; justify-items: center; align-content: center; gap: 2px; font-family: inherit; font-weight: 600; font-size: 10.5px; line-height: 1.2; cursor: pointer; transition: color .3s; }
 .tabbar svg { width: 25px; height: 25px; }

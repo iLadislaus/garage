@@ -11,7 +11,7 @@ export const demo = {
       id: 'sonata',
       make: 'Hyundai', model: 'Sonata', year: 2020, trim: '2.5 AT',
       paint: 'graphite grey', color: '#5b6068',
-      image: '/cars/sonata-grey.png',
+      image: 'cars/sonata-grey.png',
       plate: 'АА 7777 МР', vin: 'KMHL341CBLA123456',
       km: 87340, kmPerDay: 110,
       palette: ['#4f7cff', '#2fd2c4', '#b48cff'],

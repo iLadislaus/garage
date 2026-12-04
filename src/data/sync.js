@@ -1,7 +1,13 @@
 // Синхронизация с API Cloudflare Pages Functions + D1.
-// Вход через Google: сессия в HttpOnly cookie, на устройстве храним только имя аккаунта.
+// Вход через Google: токен сессии хранится на устройстве и уходит в заголовке Authorization.
+// Сайт может жить на другом домене, чем API (GitHub Pages + Cloudflare): адрес API в VITE_API_BASE.
 // Изменения копятся в «очереди» и уходят, когда есть сеть.
 const ACCOUNT = 'garage:account';
+const SESSION = 'garage:session';
+/** Адрес API: пусто, если API на том же домене. */
+export const API = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
+/** Адрес приложения (для возврата после входа и ссылок-приглашений). */
+export const APP_URL = new URL(import.meta.env.BASE_URL, location.origin).toString();
 const OUTBOX = 'garage:outbox';
 const SYNCED = 'garage:synced';
 
@@ -18,6 +24,8 @@ export const sync = {
   /** { name, email, picture } вошедшего пользователя или null. */
   get account() { return ls.get(ACCOUNT, null); },
   set account(v) { v ? ls.set(ACCOUNT, v) : ls.del(ACCOUNT); },
+  get session() { return ls.get(SESSION, ''); },
+  set session(v) { v ? ls.set(SESSION, v) : ls.del(SESSION); },
   get pending() { return Object.keys(ls.get(OUTBOX, {})).length; },
   get lastSync() { return ls.get(SYNCED, null); },
   onChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); },
@@ -25,10 +33,14 @@ export const sync = {
 };
 
 export async function api(method, path, body) {
-  const res = await fetch(`/api${path}`, {
+  const res = await fetch(`${API}/api${path}`, {
     method,
-    credentials: 'same-origin',
-    headers: { 'x-garage': '1', ...(body ? { 'content-type': 'application/json' } : {}) },
+    credentials: API ? 'omit' : 'same-origin',
+    headers: {
+      'x-garage': '1',
+      ...(sync.session ? { authorization: `Bearer ${sync.session}` } : {}),
+      ...(body ? { 'content-type': 'application/json' } : {}),
+    },
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(15000),
   });
@@ -107,13 +119,18 @@ export async function start(store) {
 }
 
 /** Ссылка-приглашение в свой гараж. */
-export const createInvite = () => api('POST', '/invites');
+export const createInvite = () => api('POST', '/invites', { base: APP_URL });
 /** Принять приглашение (уже вошли). */
 export const acceptInvite = (code) => api('POST', '/invites/accept', { code });
 
 /** Выйти на этом телефоне: данные остаются на устройстве, но больше не синхронизируются. */
 export async function logout() {
-  await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+  await fetch(`${API}/api/auth/logout`, {
+    method: 'POST',
+    credentials: API ? 'omit' : 'same-origin',
+    headers: sync.session ? { authorization: `Bearer ${sync.session}` } : {},
+  }).catch(() => {});
+  sync.session = '';
   sync.account = null;
   sync.members = [];
   ls.del(OUTBOX);

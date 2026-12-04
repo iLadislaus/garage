@@ -1,7 +1,8 @@
 // Service worker Garage.
 // Шаг 1: оффлайн-кэш оболочки. Push-уведомления (iOS 16.4+, установка на экран «Домой») добавим отдельным шагом.
-const CACHE = 'garage-v1';
-const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/cars/sonata-grey.png'];
+const CACHE = 'garage-v2';
+// Пути относительно sw.js: сайт может жить в подпапке (GitHub Pages: /garage/).
+const SHELL = ['./', 'manifest.webmanifest', 'icons/icon-192.png', 'cars/sonata-grey.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));
@@ -19,7 +20,7 @@ self.addEventListener('fetch', (e) => {
   const { request } = e;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
+  if (url.origin !== location.origin || url.pathname.includes('/api/')) return;
   // Сеть в приоритете, кэш на случай оффлайна.
   e.respondWith(
     fetch(request)
@@ -30,6 +31,6 @@ self.addEventListener('fetch', (e) => {
         }
         return res;
       })
-      .catch(() => caches.match(request).then((r) => r || caches.match('/')))
+      .catch(() => caches.match(request).then((r) => r || caches.match('./')))
   );
 });

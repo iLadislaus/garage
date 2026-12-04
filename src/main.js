@@ -2,7 +2,8 @@ import './styles/app.css';
 import { store } from './data/store.js';
 import { I, TABS } from './ui/icons.js';
 import { roll } from './ui/roll.js';
-import { home, recentHTML } from './screens/home.js';
+import { home, recentHTML, avgLabel } from './screens/home.js';
+import { initExpenseSheet } from './sheets/expense.js';
 import { initAddSheet } from './sheets/addExpense.js';
 import { initAddCar, initMileage } from './sheets/addCar.js';
 import { garage, mountGarage } from './screens/garage.js';
@@ -34,6 +35,7 @@ app.innerHTML = `<div class="wall" aria-hidden="true"><i class="o1"></i><i class
   <form class="sheet xsheet glass strong" aria-labelledby="addttl" novalidate></form>
   <form class="sheet vsheet glass strong" aria-labelledby="vinttl" novalidate></form>
   <form class="sheet ksheet glass strong" aria-label="Пробег" novalidate></form>
+  <form class="sheet esheet glass strong" aria-labelledby="expttl" novalidate></form>
   <div class="nc azs" role="dialog" aria-label="Каталог АЗС" aria-hidden="true"></div>`;
 
 // Преломление стекла через SVG-фильтр работает только в Chrome; в Safari остаётся обычное размытие.
@@ -186,7 +188,28 @@ const mileage = initMileage(app, (c) => {
 });
 view.addEventListener('click', (e) => {
   if (e.target.closest('[data-act="vin"]')) addCar.open();
+  const ex = e.target.closest('[data-exp]');
+  if (ex) expSheet.open(ex.dataset.exp);
 });
+view.addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-exp]')) { e.preventDefault(); e.target.click(); }
+});
+/* записанную трату можно открыть и удалить */
+const expSheet = initExpenseSheet(app, (item) => {
+  island(esc(CATEGORIES[item.cat].name), `Трата −${uah(item.amount)} удалена`, true);
+  refreshHome();
+});
+/** Обновить суммы и список трат на «Общем», не перерисовывая экран. */
+function refreshHome() {
+  const s = view.querySelector('.scr:not(.out)');
+  if (tab !== 0 || !s) return;
+  const total = s.querySelector('.month-total');
+  if (total) roll(total, store.monthly(1)[0].sum);
+  const avg = s.querySelector('.month-avg');
+  if (avg) avg.textContent = avgLabel();
+  const recent = s.querySelector('.recent');
+  if (recent) recent.innerHTML = recentHTML();
+}
 
 /* аккаунт Google, общий гараж и синхронизация */
 async function runSync(announce) {
@@ -263,13 +286,9 @@ sync.onChange(() => {
 /* после сохранения траты: «остров» и обновление «Общего» на месте */
 initAddSheet(app, (item) => {
   const k = CATEGORIES[item.cat];
-  island(esc(`${k.name} · ${item.note}`), `−${uah(item.amount)} записано`, true);
+  island(esc(item.note ? `${k.name} · ${item.note}` : k.name), `−${uah(item.amount)} записано`, true);
   if (tab !== 0) return show(0);
-  const s = view.querySelector('.scr:not(.out)');
-  const total = s.querySelector('.month-total');
-  if (total) roll(total, store.monthly(1)[0].sum);
-  const recent = s.querySelector('.recent');
-  if (recent) recent.innerHTML = recentHTML();
+  refreshHome();
 });
 
 applyTheme();
@@ -284,6 +303,17 @@ runSync(false).then(() => {
   if (login === 'ok' && sync.account) island(esc(sync.account.name || 'Google'), 'Вы вошли, данные синхронизированы', true);
   else if (login && login !== 'ok') island('Google', LOGIN_ERR[login] || 'Не получилось войти');
 });
+
+/* второй телефон в общем гараже: подтягиваем его траты, когда приложение снова на экране и раз в минуту */
+let lastPull = Date.now();
+function pull() {
+  if (!sync.account || document.hidden || document.querySelector('.onb') || app.classList.contains('modal')) return;
+  if (Date.now() - lastPull < 20000) return;
+  lastPull = Date.now();
+  runSync(false);
+}
+document.addEventListener('visibilitychange', pull);
+setInterval(pull, 60000);
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});

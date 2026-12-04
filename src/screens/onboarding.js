@@ -4,7 +4,7 @@
 import { store } from '../data/store.js';
 import { sync, saveMe } from '../data/sync.js';
 import { cleanVin, VIN_RE, decodeVin } from '../data/vin.js';
-import { planFor } from '../data/plan.js';
+import { planFor, oilItem } from '../data/plan.js';
 import { CATALOG, badge } from '../data/stations.js';
 import { carSvg } from '../cars/carImage.js';
 import { fmt, esc } from '../ui/format.js';
@@ -108,7 +108,10 @@ export function openOnboarding(app, { onDone }) {
     : carSvg(COLORS[S.color][1], cls);
 
   function toHint(short) {
-    const k = +S.km || 0, l = +S.lastTo || 0, every = 15000;
+    const k = +S.km || 0, l = +S.lastTo || 0;
+    // Интервал ТО берём из регламента машины (пункт «масло»), как и на главном экране.
+    const plan = !invited() && !S.carSkipped && carReady() ? planFor({ ...carData(), km: k }).items : store.car()?.plan;
+    const every = oilItem(plan)?.every || 15000;
     if (!k) return 'Введите пробег';
     if (l > k) return 'Последнее ТО не может быть больше текущего пробега';
     const next = (l ? l : Math.floor(k / every) * every) + every, left = next - k;
@@ -269,7 +272,9 @@ export function openOnboarding(app, { onDone }) {
     if (invited()) return;
     const cur0 = store.car();
     const km = +S.km || 0, lastTo = +S.lastTo || 0;
-    const withLast = (plan) => (lastTo ? plan.items.map((p) => (p.unit === 'км' ? { ...p, last: Math.floor(lastTo / p.every) * p.every } : p)) : plan.items);
+    // Масло меняли ровно на последнем ТО; остальное считаем кратно интервалу.
+    const oil = (items) => oilItem(items);
+    const withLast = (plan) => (lastTo ? plan.items.map((p) => (p === oil(plan.items) ? { ...p, last: lastTo } : p.unit === 'км' ? { ...p, last: Math.floor(lastTo / p.every) * p.every } : p)) : plan.items);
     if (!S.carSkipped && carReady()) {
       const c = carData();
       const col = COLORS[S.color];

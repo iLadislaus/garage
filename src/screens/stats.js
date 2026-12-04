@@ -24,7 +24,9 @@ function avgPerKm(c, s) {
   const first = per === 'm' ? new Date(s.b[0].y, s.b[0].m, 1) : new Date(s.b[0].y, 0, 1);
   const own = store.expenses().filter((e) => e.carId === c.id).map((e) => +new Date(e.at));
   const start = Math.max(+first, own.length ? Math.min(...own) : +first);
-  const days = Math.max(1, (Date.now() - start) / 864e5);
+  const days = (Date.now() - start) / 864e5;
+  // Пока трат меньше двух недель, цена километра получается случайной: не показываем.
+  if (days < 14) return null;
   const total = s.b.reduce((a, x) => a + x.sum, 0);
   return total / ((c.kmPerDay || 40) * days);
 }
@@ -61,13 +63,13 @@ export function stats() {
   <div class="seg glass st" ${st(1)} role="tablist"><i class="lz" style="transform:translateX(${per === 'm' ? 0 : 100}%)"></i><button type="button" role="tab" aria-selected="${per === 'm'}" data-p="m">Месяц</button><button type="button" role="tab" aria-selected="${per === 'y'}" data-p="y">Год</button></div>
   <div class="card glass st total" ${st(2)}>${totalHTML(s, cur, perKm)}</div>
   <div class="card glass st" ${st(3)}><div class="lbl" style="margin-bottom:10px">По категориям ${per === 'm' ? 'за 6 месяцев' : 'за всё время'} · ${esc(`${c.make} ${c.model}`)}</div>
-    ${sh.length ? `<div class="donut"><svg viewBox="0 0 132 132" id="donut" data-km="${perKm.toFixed(1)}"></svg><div class="lg">${sh.map((x) => `<div><i style="background:${CATEGORIES[x.k].color}"></i><span>${CATEGORIES[x.k].name}</span><b>${Math.round(x.p)}%</b></div>`).join('')}</div></div>` : '<div class="empty"><b>Пока пусто</b><span class="lbl">Запишите первую трату через «+»</span></div>'}
+    ${sh.length ? `<div class="donut"><svg viewBox="0 0 132 132" id="donut" data-km="${perKm == null ? '' : perKm.toFixed(1)}" data-total="${sh.reduce((a, x) => a + x.v, 0)}"></svg><div class="lg">${sh.map((x) => `<div><i style="background:${CATEGORIES[x.k].color}"></i><span>${CATEGORIES[x.k].name}</span><b>${Math.round(x.p)}%</b></div>`).join('')}</div></div>` : '<div class="empty"><b>Пока пусто</b><span class="lbl">Запишите первую трату через «+»</span></div>'}
   </div>
   ${insight(s)}`;
 }
 
 function totalHTML(s, cur, perKm) {
-  return `<div class="row"><span class="lbl">Всего ${s.cap}</span><span class="lbl">≈ ${perKm.toFixed(2).replace('.', ',')} ₴ за км в среднем</span></div>
+  return `<div class="row"><span class="lbl">Всего ${s.cap}</span>${perKm == null ? '' : `<span class="lbl">≈ ${perKm.toFixed(2).replace('.', ',')} ₴ за км в среднем</span>`}</div>
     <div class="big" style="font-size:38px;margin-top:4px"><span data-roll="${Math.round(cur)}"></span> ₴</div>
     <div class="chart" id="chart"><svg aria-hidden="true"></svg><div class="tip glass strong"></div></div>
     <div class="xl">${s.lab.map((l) => `<span>${l}</span>`).join('')}</div>`;
@@ -141,7 +143,9 @@ function donut(svg) {
       acc += (C * x.p) / 100;
       return `<circle class="seg-arc" cx="66" cy="66" r="${r}" fill="none" stroke="${CATEGORIES[x.k].color}" stroke-width="16" transform="rotate(-90 66 66)" stroke-dasharray="0 ${C}" data-d="${len} ${C}" data-o="${off}" style="transition-delay:${i * 90}ms"/>`;
     }).join('') +
-    `<text x="66" y="62" text-anchor="middle" font-size="12" fill="var(--mut)" font-weight="500">на 1 км</text><text x="66" y="82" text-anchor="middle" font-size="22" font-weight="800" fill="var(--ink)" letter-spacing="-.5">${(+svg.dataset.km).toFixed(1).replace('.', ',')} ₴</text>`;
+    (svg.dataset.km
+      ? `<text x="66" y="62" text-anchor="middle" font-size="12" fill="var(--mut)" font-weight="500">на 1 км</text><text x="66" y="82" text-anchor="middle" font-size="22" font-weight="800" fill="var(--ink)" letter-spacing="-.5">${(+svg.dataset.km).toFixed(1).replace('.', ',')} ₴</text>`
+      : `<text x="66" y="62" text-anchor="middle" font-size="12" fill="var(--mut)" font-weight="500">всего</text><text x="66" y="82" text-anchor="middle" font-size="${+svg.dataset.total >= 100000 ? 17 : 20}" font-weight="800" fill="var(--ink)" letter-spacing="-.5">${fmt(+svg.dataset.total)} ₴</text>`);
   requestAnimationFrame(() => requestAnimationFrame(() => svg.querySelectorAll('.seg-arc').forEach((a) => {
     a.style.strokeDasharray = a.dataset.d;
     a.style.strokeDashoffset = a.dataset.o;

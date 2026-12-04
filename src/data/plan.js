@@ -59,8 +59,16 @@ export function progress(car, p) {
 
 export const tone = (q) => (q >= 1 ? 'var(--bad)' : q > 0.85 ? 'var(--warn)' : 'var(--ok)');
 
-/** Ближайшее ТО: следующая «круглая» отметка по интервалу масла. */
+/** Пункт регламента «масло», по нему считаем плановое ТО. */
+export const oilItem = (plan) => (plan || []).find((p) => p.unit === 'км' && /масл.*фильтр|^масло двигателя/i.test(p.name));
+
+/** Ближайшее ТО: последняя замена масла + интервал (отметка «Сделано» сдвигает ТО). */
 export function nextService(car) {
+  const oil = oilItem(car.plan);
+  if (oil) {
+    const at = (oil.last || 0) + oil.every;
+    return { name: `ТО-${Math.round(at / 1000)}`, atKm: at, intervalKm: oil.every };
+  }
   const step = car.serviceEvery || 15000;
   const at = (Math.floor(car.km / step) + 1) * step;
   return { name: `ТО-${at / 1000}`, atKm: at, intervalKm: step };

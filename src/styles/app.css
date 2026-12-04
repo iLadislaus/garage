@@ -28,7 +28,7 @@ body {
   font-variant-numeric: tabular-nums; overflow: hidden; overscroll-behavior: none;
   -webkit-user-select: none; user-select: none; transition: background .6s, color .4s;
 }
-#app { position: fixed; inset: 0; isolation: isolate; max-width: 520px; margin: 0 auto; overflow: hidden; }
+#app { position: fixed; inset: 0; isolation: isolate; max-width: 520px; margin: 0 auto; overflow: hidden; overflow: clip; }
 
 /* обои, тонированные под машину */
 .wall { position: absolute; inset: 0; overflow: hidden; z-index: 0; background: var(--bgb); transition: background .6s; }
@@ -418,3 +418,13 @@ body {
 @keyframes obFly { from { transform: translate(0,0) rotate(0); opacity: 1; } to { transform: translate(var(--x), var(--y)) rotate(var(--r)); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .onb * { animation: none !important; transition: none !important; } }
 .onb .ob-st { -webkit-mask: linear-gradient(#000 calc(100% - var(--sab, 0px) - 128px), transparent calc(100% - var(--sab, 0px) - 92px)); mask: linear-gradient(#000 calc(100% - var(--sab, 0px) - 128px), transparent calc(100% - var(--sab, 0px) - 92px)); }
+
+/* лист «Трата»: подробности и удаление */
+.ehd { display: flex; align-items: center; gap: 12px; margin-top: 2px; }
+.ehd b { display: block; font-size: 20px; letter-spacing: -.02em; }
+.ehd .lbl { display: block; }
+.enote { font-weight: 600; font-size: 15px; line-height: 1.35; }
+.save.del { background: var(--bad); box-shadow: 0 10px 24px -10px var(--bad); margin-top: 16px; }
+.ecancel { display: block; margin: 14px auto 4px; font-size: 16px; }
+.it.exp { cursor: pointer; }
+.it.exp:active { opacity: .6; }

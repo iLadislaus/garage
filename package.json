@@ -1,0 +1,16 @@
+{
+  "name": "garage",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "pages:dev": "npm run build && wrangler pages dev dist"
+  },
+  "devDependencies": {
+    "vite": "^7.3.8",
+    "wrangler": "^4.171.0"
+  }
+}

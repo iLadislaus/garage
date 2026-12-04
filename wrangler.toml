@@ -1,0 +1,11 @@
+# Cloudflare Pages: статика из dist/ + API в functions/
+name = "garage"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"
+
+# База D1 "garage" ещё не создана. Когда создадим, раскомментировать
+# и подставить database_id (базы familymemory и svet не трогаем).
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "garage"
+# database_id = "<id>"

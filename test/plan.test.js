@@ -45,6 +45,35 @@ test('ТО без пробега находим, чтобы попросить �
   assert.deepEqual(worksWithoutKm(car, list).map((e) => e.id), ['a']);
 });
 
+test('сохранённый регламент Сонаты приводится к интервалам Hyundai, отметки сохраняются', async () => {
+  const { upgradePlan, planFor } = await import('../src/data/plan.js');
+  const old = {
+    make: 'Hyundai', model: 'Sonata', year: 2020, km: 79198, planSrc: 'черновик',
+    plan: [
+      { g: 'Двигатель', name: 'Масло и масляный фильтр', every: 10000, unit: 'км', last: 72000 },
+      { g: 'Жидкости', name: 'Масло АКПП, проверка', every: 60000, unit: 'км', last: 0 },
+      { g: 'Жидкости', name: 'Антифриз', every: 160000, unit: 'км', last: 0 },
+      { g: 'Двигатель', name: 'Ремень навесного оборудования', every: 60000, unit: 'км', last: 78000 },
+    ],
+  };
+  const up = upgradePlan(old);
+  assert.deepEqual(up.plan.map((p) => [p.name, p.every, p.last]), [
+    ['Масло и масляный фильтр', 8000, 72000],
+    ['Масло АКПП, замена', 90000, 0],
+    ['Антифриз', 120000, 0],
+    ['Ремень приводной основной (6PK1080)', 60000, 78000],
+    ['Ремень помпы (3PK771)', 60000, 78000],
+  ]);
+  assert.match(up.planSrc, /регламент Hyundai/);
+  // Второй раз менять нечего, у новой машины тоже.
+  assert.equal(upgradePlan({ ...old, ...up }), null);
+  const fresh = planFor({ make: 'Hyundai', model: 'Sonata', year: 2020, km: 0 });
+  assert.equal(upgradePlan({ ...old, plan: fresh.items, planSrc: fresh.src }), null);
+  // Старое имя в трате ТО засчитывается новому пункту.
+  const p = planWithHistory({ id: 'sonata', plan: up.plan }, [to('2026-01-01T00:00:00Z', 76000, ['Масло АКПП, проверка'])]);
+  assert.equal(p[1].last, 76000);
+});
+
 test('«проверено, в норме» откладывает пункт, но не считается заменой', () => {
   const pads = { g: 'Тормоза', name: 'Колодки передние', every: 30000, unit: 'км', last: 0 };
   const c = { id: 'sonata', km: 79198, plan: [pads] };

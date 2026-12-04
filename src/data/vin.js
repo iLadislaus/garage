@@ -1,6 +1,7 @@
 // Проверка и расшифровка VIN.
 // 1) локально: WMI (первые 3 символа) и модельный год (10-й символ);
 // 2) онлайн: NHTSA vPIC (бесплатно) через наш /api/vin, если API недоступно, напрямую.
+import { API } from './sync.js';
 
 export const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
 export const cleanVin = (s) => s.toUpperCase().replace(/[^A-HJ-NPR-Z0-9]/g, '').slice(0, 17);
@@ -61,7 +62,7 @@ const pick = (r) => {
 /** Полная расшифровка: локально + NHTSA (что найдётся). */
 export async function decodeVin(vin) {
   const base = decodeLocal(vin);
-  const urls = [`/api/vin/${vin}`, `https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/${vin}?format=json`];
+  const urls = [`${API}/api/vin/${vin}`, `https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/${vin}?format=json`];
   for (const u of urls) {
     try {
       const res = await fetch(u, { signal: AbortSignal.timeout(6000) });

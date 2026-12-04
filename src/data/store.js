@@ -18,12 +18,12 @@ const save = (k, v) => {
 
 const own = load(OWN, []);
 const cars = load(CARS, null) || demo.cars;
-/** Привести сохранённые регламенты к текущим шаблонам (например, два ремня у Сонаты). */
+/** Привести сохранённые регламенты к текущим шаблонам (например, два ремня и интервалы Hyundai у Сонаты). */
 function upgradeCars(list) {
   let changed = false;
   for (const c of list) {
-    const plan = upgradePlan(c);
-    if (plan) { c.plan = plan; changed = true; push('car', c); }
+    const up = upgradePlan(c);
+    if (up) { Object.assign(c, up); changed = true; push('car', c); }
   }
   return changed;
 }

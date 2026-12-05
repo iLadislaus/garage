@@ -161,8 +161,8 @@ export function initAurumSheet(app, { onChange, island }) {
     if (what === 'add') {
       if (!f.km) return;
       const fuel = FUELS[f.fuel];
-      store.addExpense({ id: `aurum-${x.id}`, carId: f.carId, cat: 'fuel', amount: x.amount, at: x.at, note: `${x.station} · ≈${f.liters} л ${fuel}`, details: { station: x.station, fuel, liters: f.liters, approx: true, km: f.km, aurum: aur } });
-      store.noteKm(f.carId, f.km);
+      const added = store.addExpense({ id: `aurum-${x.id}`, carId: f.carId, cat: 'fuel', amount: x.amount, at: x.at, note: `${x.station} · ≈${f.liters} л ${fuel}`, details: { station: x.station, fuel, liters: f.liters, approx: true, km: f.km, aurum: aur } });
+      store.noteKm(added);
       // Следующие заправки в списке получают уже новый пробег.
       for (const [k, g] of form) if (k !== x.id && g.carId === f.carId && g.km < f.km) g.km = f.km;
       island(esc(x.station), `−${uah(x.amount)} записано`, true);

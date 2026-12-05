@@ -346,7 +346,7 @@ export function initAddSheet(app, onSaved) {
     const edited = Boolean(S.editId);
     const item = edited ? store.updateExpense(S.editId, data) : store.addExpense(data);
     if (!item) return close();
-    store.noteKm(item.carId, S.km);
+    store.noteKm(item);
     close();
     const cat = S.cat;
     S = edited ? { ...fresh(), cat } : { ...fresh(), cat, station: S.station, fuel: S.fuel };

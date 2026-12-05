@@ -106,7 +106,7 @@ export function mountGarage(s, { onCarChange, onKm }) {
       const mark = (p) => (check ? { ...p, checked: { km: at, at: new Date().toISOString() } } : { ...p, last: p.unit === 'мес' ? new Date().toISOString() : at, ...(p.unit === 'км' ? { lastAt: new Date().toISOString() } : {}) });
       const plan = c.plan.map((p, i) => (hit(p, i) ? mark(p) : p));
       store.updateCar(c.id, { plan });
-      if (at > (c.km || 0)) store.updateCar(c.id, { km: at });
+      if (at > (c.km || 0)) store.setKm(c.id, at);
       return refreshPlan(s);
     }
     if (e.target.closest('.done')) return;

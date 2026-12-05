@@ -134,7 +134,7 @@ export function initAddCar(app, onAdded) {
     if (!ready()) return;
     const car = {
       make: val('make'), model: val('model'), year: +val('year') || null, trim: val('trim'),
-      plate: val('plate').toUpperCase(), vin, km: kmVal(), kmPerDay: 40, serviceEvery: 15000,
+      plate: val('plate').toUpperCase(), vin, km: kmVal(), kmAt: new Date().toISOString(), kmPerDay: 40, serviceEvery: 15000,
       color: COLORS[color][1], paint: COLORS[color][2],
       palette: PALETTES[store.cars.length % PALETTES.length],
     };
@@ -158,7 +158,7 @@ export function initMileage(app, onSaved) {
     el.innerHTML = `<div class="grab"></div>
       <div class="shd"><b>Пробег</b><span class="lbl">${esc(`${c.make} ${c.model}`)}</span></div>
       <input class="big-in" inputmode="numeric" value="${c.km.toLocaleString('ru-RU')}" aria-label="Пробег, км">
-      <div class="lbl" style="text-align:center">Было ${c.km.toLocaleString('ru-RU')} км. Меньше прежнего ввести нельзя.</div>
+      <div class="lbl kmnote" style="text-align:center">Было ${c.km.toLocaleString('ru-RU')} км</div>
       <button class="save" type="submit">Сохранить</button>`;
     openSheet(el);
     const inp = el.querySelector('.big-in');
@@ -169,15 +169,17 @@ export function initMileage(app, onSaved) {
     const n = +e.target.value.replace(/\D/g, '');
     e.target.value = n ? n.toLocaleString('ru-RU') : '';
     const c = store.cars.find((x) => x.id === id);
-    el.querySelector('.save').disabled = !(n >= c.km);
+    el.querySelector('.save').disabled = !(n > 0);
+    // Меньше прежнего можно: значит, прежний пробег был неверным, сохраним ваш.
+    el.querySelector('.kmnote').textContent = n && n < c.km ? `Меньше прежнего (${c.km.toLocaleString('ru-RU')} км): сохраним ваш пробег` : `Было ${c.km.toLocaleString('ru-RU')} км`;
   });
 
   el.addEventListener('submit', (e) => {
     e.preventDefault();
     const c = store.cars.find((x) => x.id === id);
     const n = +el.querySelector('.big-in').value.replace(/\D/g, '');
-    if (!(n >= c.km)) return;
-    store.updateCar(id, { km: n });
+    if (!(n > 0)) return;
+    store.setKm(id, n);
     closeSheet(el);
     onSaved(c);
   });

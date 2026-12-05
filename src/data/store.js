@@ -5,6 +5,7 @@ import { demo } from './demo.js';
 import { DEFAULT_MY_STATIONS } from './stations.js';
 import { push, sync, pendingBox } from './sync.js';
 import { upgradePlan, planWithHistory } from './plan.js';
+import { kmPatch, setKm } from './km.js';
 
 const PREFS = 'garage:prefs';
 const OWN = 'garage:expenses';
@@ -126,24 +127,21 @@ export const store = {
     return own.filter((e) => e.carId === carId && e.details?.km > 0).sort((a, b) => a.at.localeCompare(b.at));
   },
   /**
-   * Пробег, указанный в трате: машина получает его, только если он больше записанного.
-   * Когда показаний набралось хотя бы на неделю, уточняем, сколько км в день проезжает машина.
+   * Пробег из траты: машина получает его, если это самое позднее показание (даже если меньше прежнего,
+   * значит, прежнее было неверным). Трата задним числом пробег не меняет. Сами пробег не наращиваем.
    */
-  noteKm(carId, km) {
+  noteKm(item) {
+    const c = cars.find((x) => x.id === item?.carId);
+    const km = +item?.details?.km || 0;
+    if (!c || !(km > 0)) return;
+    const patch = kmPatch(c, { km, at: item.at }, this.kmReadings(c.id));
+    if (Object.keys(patch).length) this.updateCar(c.id, patch);
+  },
+  /** Пробег, который пользователь ввёл сам (лист «Пробег», «Сделано на пробеге»). */
+  setKm(carId, km) {
     const c = cars.find((x) => x.id === carId);
     if (!c || !(km > 0)) return;
-    const patch = {};
-    if (km > (c.km || 0)) patch.km = km;
-    const r = this.kmReadings(carId);
-    if (r.length >= 2) {
-      const a = r[0], b = r.at(-1);
-      const days = (new Date(b.at) - new Date(a.at)) / 864e5;
-      if (days >= 7 && b.details.km > a.details.km) {
-        const kpd = Math.max(1, Math.round((b.details.km - a.details.km) / days));
-        if (kpd !== c.kmPerDay) patch.kmPerDay = kpd;
-      }
-    }
-    if (Object.keys(patch).length) this.updateCar(carId, patch);
+    this.updateCar(carId, setKm(c, km));
   },
   addExpense(e) {
     const item = { id: 'u' + Date.now().toString(36), carId: this.car().id, at: new Date().toISOString(), ...e };

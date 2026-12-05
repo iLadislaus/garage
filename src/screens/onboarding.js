@@ -279,16 +279,20 @@ export function openOnboarding(app, { onDone }) {
       const c = carData();
       const col = COLORS[S.color];
       const car = {
-        ...c, vin: c.vin || S.manual.vin || '', km: km || (hasDemoCar ? 0 : cur0?.km || 0),
+        ...c, vin: c.vin || S.manual.vin || '', km: km || (hasDemoCar ? 0 : cur0?.km || 0), ...(km ? { kmAt: new Date().toISOString() } : {}),
         color: col[1], paint: col[2], serviceEvery: 15000, kmPerDay: 40,
         ...(isSonata() ? { image: SONATA_IMG, imgFilter: col[3] ? `${col[3]} ${SHADOW}` : '' } : { image: '', imgFilter: '' }),
       };
       const plan = planFor(car);
       if (hasDemoCar) store.updateCar(cur0.id, { ...car, plate: '', plan: withLast(plan), planSrc: plan.src });
       else store.addCar({ ...car, plan: withLast(plan), planSrc: plan.src, palette: ['#4f7cff', '#2fd2c4', '#b48cff'] });
+    } else if (hasDemoCar) {
+      // Шаг «Машина» пропущен: демо-машина остаётся, но её примерные VIN, номер, пробег и отметки ТО убираем.
+      const plan = planFor({ ...cur0, km });
+      store.updateCar(cur0.id, { vin: '', plate: '', km, ...(km ? { kmAt: new Date().toISOString() } : {}), kmPerDay: 40, plan: withLast(plan), planSrc: plan.src });
     } else if (km && cur0) {
       const plan = { items: (cur0.plan || planFor({ ...cur0, km }).items) };
-      store.updateCar(cur0.id, { km, plan: lastTo ? withLast(plan) : plan.items });
+      store.updateCar(cur0.id, { km, kmAt: new Date().toISOString(), plan: lastTo ? withLast(plan) : plan.items });
     }
   }
   async function finish() {

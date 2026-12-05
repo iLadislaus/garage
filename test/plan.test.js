@@ -97,7 +97,7 @@ test('антифриз: до первой замены 120 000 км / 10 лет,
   const { planFor, everyLabel } = await import('../src/data/plan.js');
   const base = { id: 'sonata', make: 'Hyundai', model: 'Sonata', year: 2020, km: 79198 };
   const af = planFor({ ...base, km: 0 }).items.find((p) => p.name === 'Антифриз');
-  assert.equal(everyLabel(af), 'первая замена через 120 000 км или 10 лет');
+  assert.equal(everyLabel(af), 'первая замена: 120 000 км или 10 лет');
   // Замена на 69 000 км (трата ТО): следующая на 117 000 км.
   const [p] = planWithHistory({ ...base, plan: [af] }, [to('2025-12-24T17:04:14Z', 69000, ['Антифриз'])]);
   assert.equal(p.last, 69000);
@@ -115,4 +115,21 @@ test('антифриз: до первой замены 120 000 км / 10 лет,
   const r3 = progress({ ...base, year: 2010, km: 50000 }, af);
   assert.equal(r3.unit, 'дн');
   assert.ok(r3.q >= 1);
+});
+
+test('подписи срока: оба остатка, без «дн»', async () => {
+  const { humanDays, everyLabel, leftLabel, leftShort } = await import('../src/data/plan.js');
+  assert.equal(humanDays(385), '1 год 1 мес');
+  assert.equal(humanDays(730), '2 года');
+  assert.equal(humanDays(150), '5 мес');
+  assert.equal(humanDays(21), '21 день');
+  assert.equal(humanDays(3), '3 дня');
+  const af = { name: 'Антифриз', every: 120000, unit: 'км', last: 69000, lastAt: new Date(Date.now() - 345 * 864e5).toISOString(), months: 120, then: { every: 48000, months: 24 } };
+  assert.equal(everyLabel(af), 'каждые 48 000 км или 2 года');
+  assert.equal(everyLabel({ ...af, last: 0 }), 'первая замена: 120 000 км или 10 лет');
+  const r = progress({ km: 79198, year: 2020 }, af);
+  assert.equal(r.unit, 'дн');
+  assert.equal(leftLabel(r), `${humanDays(r.daysLeft)} или 37 802 км`);
+  assert.equal(leftShort(r), humanDays(r.daysLeft));
+  assert.equal(leftLabel({ left: 10802, unit: 'км' }), '10 802 км');
 });

@@ -1,7 +1,7 @@
 import { store } from '../data/store.js';
 import { CATEGORIES } from '../data/categories.js';
 import { carImage } from '../cars/carImage.js';
-import { nextService, progress, tone } from '../data/plan.js';
+import { nextService, progress, tone, leftShort } from '../data/plan.js';
 import { ic } from '../ui/icons.js';
 import { fmt, uah, relDay, esc } from '../ui/format.js';
 import { spark } from '../ui/roll.js';
@@ -51,7 +51,7 @@ export function home() {
   <div class="card glass st" ${st(4)}>${nearest
     .map((p, i) => `<div class="it">${ic(i === 0 ? 'tool' : i === 1 ? 'gauge' : 'cal', tone(p.q))}
       <div><div class="t">${esc(p.name)}</div><div class="bar"><i style="--i:${i};width:${Math.min(100, p.q * 100)}%;background:${tone(p.q)}"></i></div></div>
-      <div class="amt" style="color:${p.q >= 1 ? 'var(--bad)' : 'inherit'}">${p.q >= 1 ? 'пора' : fmt(p.left) + ' ' + p.unit}</div></div>`)
+      <div class="amt" style="color:${p.q >= 1 ? 'var(--bad)' : 'inherit'}">${p.q >= 1 ? 'пора' : leftShort(p, fmt)}</div></div>`)
     .join('')}</div>
   <div class="sec st" ${st(5)}>Последние траты</div>
   <div class="card glass st recent" ${st(5)}>${recentHTML(c)}</div>`;

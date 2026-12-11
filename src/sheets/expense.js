@@ -27,6 +27,8 @@ export function initExpenseSheet(app, onDeleted, onEdit) {
       ${e.note ? `<div class="det"><span class="lbl">Подробности</span><div class="enote">${esc(e.note)}</div></div>` : ''}
       ${e.cat === 'service' && (e.details?.works?.length || e.details?.checked?.length) && !(e.details?.km > 0) ? `<div class="enokm"><b>Не указан пробег</b><span class="lbl">Без него регламент не знает, когда сделаны эти работы. Нажмите «Изменить» и впишите пробег в тот день.</span></div>` : ''}
       <button class="save" type="button" data-act="edit">Изменить</button>
+      ${e.id.startsWith('aurum-') ? `<div class="lbl efrom">Пришла из Aurum. Если она не про машину (такси, кофе на заправке), уберите её — больше не появится.</div>
+      <button class="save nc" type="button" data-act="notcar">Не для машины</button>` : ''}
       <button class="save del" type="submit">Удалить трату</button>
       <button type="button" class="link ecancel" data-act="close">Отмена</button>`;
     openSheet(el);
@@ -34,6 +36,11 @@ export function initExpenseSheet(app, onDeleted, onEdit) {
 
   el.addEventListener('click', (e) => {
     if (e.target.closest('[data-act="close"]')) closeSheet(el);
+    if (e.target.closest('[data-act="notcar"]')) {
+      const item = store.removeExpense(id);
+      closeSheet(el);
+      if (item) onDeleted(item, true);
+    }
     if (e.target.closest('[data-act="edit"]')) {
       const exp = store.expenses().find((x) => x.id === id);
       closeSheet(el);

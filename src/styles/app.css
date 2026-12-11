@@ -462,6 +462,8 @@ body {
 .ehd .lbl { display: block; }
 .enote { font-weight: 600; font-size: 15px; line-height: 1.35; }
 .save.del { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); box-shadow: none; margin-top: 10px; }
+.save.nc { background: color-mix(in srgb, currentColor 10%, transparent); color: inherit; box-shadow: none; margin-top: 10px; }
+.efrom { margin: 14px 4px 0; line-height: 1.35; }
 .esheet .save[data-act="edit"] { margin-top: 18px; }
 .enokm { display: grid; gap: 4px; margin-top: 14px; padding: 12px 14px; border-radius: 18px; background: color-mix(in srgb, var(--warn) 14%, transparent); }
 .enokm b { color: var(--warn); font-size: 15px; }

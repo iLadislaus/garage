@@ -7,4 +7,5 @@ export const CATEGORIES = {
   wash: { name: 'Мойка', icon: 'wash', color: '#32ade6' },
   insurance: { name: 'Страховка', icon: 'shield', color: '#30d158' },
   parking: { name: 'Парковка', icon: 'park', color: '#8e8e93' },
+  other: { name: 'Другое', icon: 'car', color: '#bf5af2' },
 };

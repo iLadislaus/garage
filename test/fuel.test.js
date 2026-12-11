@@ -66,3 +66,14 @@ test('свежее списание без возврата ждёт', () => {
   const r = findFuel([op('2026-12-04T11:55:00Z', 'EXPENSE', 5000, 'WOG')], t);
   assert.equal(r[0].status, 'wait');
 });
+
+test('категория не-заправки из Aurum по названию', async () => {
+  const { guessCat } = await import('../server/aurum.js');
+  assert.equal(guessCat('Автомийка Блиск'), 'wash');
+  assert.equal(guessCat('Паркінг Аркадія'), 'parking');
+  assert.equal(guessCat('Шиномонтаж'), 'tires');
+  assert.equal(guessCat('ОСЦПВ страховка'), 'insurance');
+  assert.equal(guessCat('Автозапчастини'), 'repair');
+  assert.equal(guessCat('Bolt'), 'other');
+  assert.equal(guessCat(''), 'other');
+});

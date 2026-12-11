@@ -2,7 +2,7 @@
 export const json = (data, init) => Response.json(data, init);
 export const bad = (msg) => json({ error: 'bad_request', message: msg }, { status: 400 });
 export const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
-export const CATS = ['fuel', 'service', 'repair', 'tires', 'wash', 'insurance', 'parking'];
+export const CATS = ['fuel', 'service', 'repair', 'tires', 'wash', 'insurance', 'parking', 'other'];
 
 export async function readJson(request, max = 256 * 1024) {
   const text = await request.text();

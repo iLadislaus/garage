@@ -243,6 +243,13 @@ function renderAurum() {
 async function refreshAurum() {
   await loadAurum();
   renderAurum();
+  // сервер сам записал траты из Aurum (не заправки): забираем их и показываем
+  const n = aurum.state?.imported || 0;
+  if (n) {
+    aurum.state.imported = 0;
+    if (await startSync(store)) show(tab, { hop: false });
+    island('Aurum', `${n === 1 ? 'Добавлена трата' : `Добавлено трат: ${n}`} из «${esc(aurum.state.category || 'Транспорт')}»`, true);
+  }
 }
 async function aurumAct(act) {
   if (act === 'aurum-open') return aurumSheet.open();
@@ -260,8 +267,8 @@ async function aurumAct(act) {
   }
 }
 /* записанную трату можно открыть и удалить */
-const expSheet = initExpenseSheet(app, (item) => {
-  island(esc(CATEGORIES[item.cat].name), `Трата −${uah(item.amount)} удалена`, true);
+const expSheet = initExpenseSheet(app, (item, notCar) => {
+  island(esc(CATEGORIES[item.cat].name), notCar ? `−${uah(item.amount)} убрано: не для машины` : `Трата −${uah(item.amount)} удалена`, true);
   if (item.cat === 'service') return show(tab, { hop: false });
   refreshHome();
 }, (exp) => addSheet.open(exp));
